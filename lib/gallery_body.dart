@@ -74,6 +74,19 @@ class GalleryBodyState extends State<GalleryBody>
 
   double locaterOffset = 0;
 
+  // 缩略图完成通知合并：120ms 内至多一次 setState。
+  // 旧实现每张图完成都全量重建网格（数千 cell），是加载期卡顿主因。
+  bool _thumbRebuildScheduled = false;
+
+  void _scheduleThumbRebuild() {
+    if (_thumbRebuildScheduled) return;
+    _thumbRebuildScheduled = true;
+    Future.delayed(const Duration(milliseconds: 120), () {
+      _thumbRebuildScheduled = false;
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -903,6 +916,54 @@ class GalleryBodyState extends State<GalleryBody>
     DateTime? currentDateTime;
     DateTime? preDateTime;
     double currentScrollOffset = 0;
+
+    // ── 阶段 A：纯算术预计算每个天分组的几何（视口切片，仿 immich 的
+    // activeViewerAssets：DOM 永远只有窗口内的 cell）──
+    // 完整复刻下方循环的布局记账规则：月头 90、日头 55、行高
+    // imgHeight+2、每天尾 -2（Wrap 的 runSpacing）、最后一天不减 2。
+    // 仅用于窗口判定，不改变原偏移记账与布局。
+    final groupSpans = <_DaySpan>[];
+    double off = 0;
+    for (int gi = 0; gi < all.length;) {
+      final gDate = all[gi].dateCreated();
+      int gj = gi + 1;
+      while (gj < all.length) {
+        final d = all[gj].dateCreated();
+        if (d.year != gDate.year ||
+            d.month != gDate.month ||
+            d.day != gDate.day) {
+          break;
+        }
+        gj++;
+      }
+      final span = _DaySpan(count: gj - gi)..month = gDate.month;
+      if (groupSpans.isEmpty || groupSpans.last.month != gDate.month) {
+        span.monthStart = true;
+        span.mOff = off;
+        off += 90;
+      }
+      span.hOff = off;
+      off += 55;
+      span.cOff = off;
+      final rows = (span.count + columCount - 1) ~/ columCount;
+      span.cHeight = rows * (imgHeight + 2) - 2;
+      off += span.cHeight;
+      span.end = off;
+      if (gj < all.length) off -= 2; // 每天尾 -2；最后一天与原实现一致不减
+      groupSpans.add(span);
+      gi = gj;
+    }
+    // 视口窗口：前 1 屏、后 2 屏。缩略图预载窗口（-2H ~ +3H）比它更宽，
+    // 保证 cell 进 DOM 时缩略图多半已就绪。
+    final winStart = scrollOffset - totalHeight;
+    final winEnd = scrollOffset + 2 * totalHeight;
+
+    bool rangeVisible(double s, double e) => e > winStart && s < winEnd;
+
+    bool spanVisible(_DaySpan s) => rangeVisible(s.hOff, s.end);
+    int cellsThisDay = 0; // 独立于可见性维护：日组 count / 行高记账都用它
+    int groupIdx = 0; // 随天分组关闭同步前进
+
     for (int i = 0; i < all.length; i++) {
       final date = all[i].dateCreated();
       if (currentDateTime == null ||
@@ -910,6 +971,11 @@ class GalleryBodyState extends State<GalleryBody>
           date.month != currentDateTime.month ||
           date.day != currentDateTime.day) {
         if (currentDateTime != null) {
+          final closingVisible = spanVisible(groupSpans[groupIdx]);
+          if (!closingVisible) {
+            // 窗口外天组：等高占位（日头 55 + 内容高），滚动总范围不变
+            children.add(SizedBox(height: 55 + groupSpans[groupIdx].cHeight));
+          }
           final currentChildrenLength = currentChildren.length;
           bool selectedAll = true;
           for (int j = i - 1; i - j <= currentChildrenLength; j--) {
@@ -921,6 +987,372 @@ class GalleryBodyState extends State<GalleryBody>
           DateFormat format = localeCode == 'zh'
               ? DateFormat('M月d日 EEE', 'zh')
               : DateFormat('EEE, MMM d', 'en');
+          if (closingVisible)
+            children.add(GestureDetector(
+              child: Container(
+                height: 55,
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, AppSpacing.md, 0, AppSpacing.md),
+                child: Row(
+                  children: [
+                    Text(
+                      format.format(currentDateTime),
+                      style: textTheme.titleMedium?.copyWith(
+                        color: textColor,
+                      ),
+                    ),
+                    Expanded(
+                        child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Transform.scale(
+                          scale: 1.2,
+                          child: Checkbox(
+                              value: selectedAll,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.small)),
+                              onChanged: (isSelect) async {
+                                if (isSelect == null) {
+                                  return;
+                                }
+                                if (isSelect) {
+                                  for (int j = i - 1;
+                                      i - j <= currentChildrenLength;
+                                      j--) {
+                                    _selectedIndices[j] = true;
+                                  }
+                                } else {
+                                  for (int j = i - 1;
+                                      i - j <= currentChildrenLength;
+                                      j--) {
+                                    _selectedIndices.remove(j);
+                                  }
+                                }
+                                HapticFeedback.lightImpact();
+                                updateSelection();
+                              }),
+                        ),
+                      ],
+                    )),
+                  ],
+                ),
+              ),
+              onTap: () => showDateLocateDialog(),
+            ));
+        }
+
+        children.add(Wrap(
+          spacing: 2, // 主轴(水平)方向间距
+          runSpacing: 2.0, // 纵轴（垂直）方向间距
+          alignment: WrapAlignment.start,
+          children: currentChildren,
+        ));
+        if (preDateTime != null) {
+          // 窗口外天的 currentChildren 为空，count 用独立维护的 cellsThisDay
+          _dateLocateMap[preDateTime]!.count = cellsThisDay;
+        }
+        currentScrollOffset -= 2;
+        _dateLocateMap[date] = LocateInfo(location: currentScrollOffset);
+        currentChildren = <Widget>[];
+        cellsThisDay = 0;
+        preDateTime = date;
+        if (currentDateTime == null || date.month != currentDateTime.month) {
+          final mSpan = currentDateTime == null
+              ? groupSpans[0]
+              : groupSpans[groupIdx + 1];
+          if (rangeVisible(mSpan.mOff, mSpan.mOff + 90))
+            children.add(
+              Container(
+                height: 90,
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md, AppSpacing.xl, 0, AppSpacing.md),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: localeCode == 'zh'
+                            ? '${DateFormat('M', 'zh').format(date)}  '
+                            : '${DateFormat('MMMM', 'en').format(date)} ',
+                        style: textTheme.headlineLarge?.copyWith(
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      TextSpan(
+                        text: DateFormat('yyyy').format(date),
+                        style: textTheme.headlineLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          else
+            // 窗口外月头同样要占位，否则滚动总范围缩水（滚动条/定位跳转会错乱）
+            children.add(const SizedBox(height: 90));
+          currentScrollOffset += 90;
+        }
+        // 天分组关闭完毕，窗口指针前进。首日（currentDateTime == null）
+        // 没有关闭任何分组，不前进；月头块在上面已消费 groupIdx + 1。
+        if (currentDateTime != null) groupIdx++;
+        currentScrollOffset += 55;
+      }
+      bool needLoadThumbnail = false;
+      if (currentScrollOffset > scrollOffset - (2 * totalHeight) &&
+          currentScrollOffset < scrollOffset + (3 * totalHeight)) {
+        needLoadThumbnail = true;
+        if (!all[i].loadThumbnailFinished()) {
+          all[i].thumbnailDataAsync().then((value) {
+            if (mounted) _scheduleThumbRebuild();
+          });
+        }
+      }
+      // 视口切片：仅构建与窗口相交的天组 cell；窗口外由日组关闭处的
+      // 等高 SizedBox 占位，滚动条范围不变。
+      final dayVisible = spanVisible(groupSpans[groupIdx]);
+      Widget? child;
+      if (dayVisible)
+        child = GestureDetector(
+            onTap: () async {
+              if (stateModel.isSelectionMode) {
+                HapticFeedback.lightImpact();
+                toggleSelection(i);
+              } else {
+                Navigator.push(
+                  context,
+                  PageRouteBuilder(
+                    opaque: false,
+                    transitionDuration: const Duration(milliseconds: 300),
+                    reverseTransitionDuration:
+                        const Duration(milliseconds: 300),
+                    transitionsBuilder: (BuildContext context,
+                        Animation<double> animation,
+                        Animation<double> secondaryAnimation,
+                        Widget child) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: child,
+                      );
+                    },
+                    pageBuilder: (BuildContext context, _, __) =>
+                        GalleryViewerRoute(
+                      useLocal: widget.useLocal,
+                      originIndex: i,
+                    ),
+                  ),
+                );
+              }
+            },
+            onLongPress: () async {
+              if (!stateModel.isSelectionMode) {
+                HapticFeedback.lightImpact();
+                toggleSelection(i);
+              }
+            },
+            child: Stack(
+              children: [
+                // image
+                Container(
+                    width: imgWidth,
+                    height: imgHeight,
+                    padding: const EdgeInsets.all(0),
+                    child: Hero(
+                      tag:
+                          "asset_${all[i].hasLocal ? "local" : "remote"}_${all[i].hasLocal ? all[i].local!.id : all[i].remote!.path}",
+                      child: needLoadThumbnail && all[i].loadThumbnailFinished()
+                          ? Image(
+                              image: all[i].thumbnailProvider(),
+                              fit: BoxFit.cover)
+                          : ThumbnailSkeleton(),
+                      flightShuttleBuilder: (BuildContext flightContext,
+                          Animation<double> animation,
+                          HeroFlightDirection flightDirection,
+                          BuildContext fromHeroContext,
+                          BuildContext toHeroContext) {
+                        // 自定义过渡动画小部件
+                        return AnimatedBuilder(
+                          animation: animation,
+                          builder: (BuildContext context, Widget? child) {
+                            return Opacity(
+                                opacity: animation.value,
+                                child: all[i].loadThumbnailFinished()
+                                    ? Image(
+                                        image: all[i].thumbnailProvider(),
+                                        fit: BoxFit.contain,
+                                      )
+                                    : ThumbnailSkeleton());
+                          },
+                        );
+                      },
+                    )),
+                Consumer<StateModel>(builder: (context, stateModel, child) {
+                  return FutureBuilder<String>(
+                    future: all[i].name(),
+                    builder: (context, name) {
+                      double percent = 0;
+                      if (!widget.useLocal) {
+                        percent = name.data == null
+                            ? 0
+                            : stateModel
+                                .getDownloadPercent(name.data as String);
+                      } else {
+                        percent = stateModel.getUploadPercent(all[i].local!.id);
+                      }
+                      if (percent > 0) {
+                        return Positioned(
+                          bottom: 2,
+                          right: 4,
+                          width: 20,
+                          height: 20,
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: Icon(
+                                    widget.useLocal
+                                        ? Icons.arrow_upward_outlined
+                                        : Icons.arrow_downward_outlined,
+                                    color: colorScheme.onPrimary,
+                                    size: 16),
+                              ),
+                              CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colorScheme.onPrimary,
+                                value: percent,
+                              )
+                            ],
+                          ),
+                        );
+                      }
+                      if (!widget.useLocal ||
+                          !settingModel.isRemoteStorageSetted) {
+                        return const SizedBox(width: 0, height: 0);
+                      }
+                      if (stateModel.lastRefreshUnsyncTime == null) {
+                        return Positioned(
+                            bottom: 2,
+                            right: 4,
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colorScheme.onPrimary,
+                            ));
+                      }
+                      var icon = Icons.cloud_off_outlined;
+                      if (stateModel.syncedIDs.contains(all[i].local!.id)) {
+                        icon = Icons.cloud_done_outlined;
+                      }
+                      return Positioned(
+                        bottom: 2,
+                        right: 4,
+                        child: Icon(
+                          icon,
+                          color: Colors.white,
+                          size: 16,
+                        ),
+                      );
+                    },
+                  );
+                }),
+                if (all[i].isLivePhoto())
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: Image.asset("assets/icon/live_photos.png"),
+                    ),
+                  ),
+                // video icon
+                if (needLoadThumbnail && all[i].isVideo()) ...[
+                  FutureBuilder(
+                      future: all[i].videoDuration(),
+                      builder: (context, snapshot) {
+                        if (snapshot.data == null ||
+                            snapshot.data == Duration.zero) {
+                          return const SizedBox(width: 0, height: 0);
+                        }
+                        final duration = snapshot.data!;
+                        return Positioned(
+                          top: 4,
+                          right: 28,
+                          child: Text(
+                            "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}",
+                            style: textTheme.labelMedium
+                                ?.copyWith(color: Colors.white),
+                          ),
+                        );
+                      }),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Icon(
+                      Icons.play_circle_fill,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ],
+
+                // selection
+                if (stateModel.isSelectionMode) ...[
+                  if (_selectedIndices[i] ?? false)
+                    Container(
+                      width: imgWidth,
+                      height: imgHeight,
+                      color: colorScheme.scrim.withValues(alpha: 0.4),
+                    ),
+                  Positioned(
+                    top: 2,
+                    left: 2,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.small),
+                      ),
+                      child: Center(
+                        child: Checkbox(
+                          value: _selectedIndices[i] ?? false,
+                          onChanged: (value) async {
+                            toggleSelection(i);
+                          },
+                          shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.small)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]
+              ],
+            ));
+      cellsThisDay++;
+      if (child != null) currentChildren.add(child);
+      if (cellsThisDay % columCount == 1) {
+        currentScrollOffset += imgHeight + 2;
+      }
+      currentDateTime = all[i].dateCreated();
+
+      if (i == all.length - 1) {
+        final trailingVisible = spanVisible(groupSpans[groupIdx]);
+        final currentChildrenLength = currentChildren.length;
+        bool selectedAll = true;
+        for (int j = i; i - j < currentChildrenLength; j--) {
+          if (!_selectedIndices.containsKey(j) || !_selectedIndices[j]!) {
+            selectedAll = false;
+            break;
+          }
+        }
+        DateFormat format = localeCode == 'zh'
+            ? DateFormat('M月d日 EEE', 'zh')
+            : DateFormat('EEE, MMM d', 'en');
+        if (trailingVisible)
           children.add(GestureDetector(
             child: Container(
               height: 55,
@@ -950,14 +1382,14 @@ class GalleryBodyState extends State<GalleryBody>
                                 return;
                               }
                               if (isSelect) {
-                                for (int j = i - 1;
-                                    i - j <= currentChildrenLength;
+                                for (int j = i;
+                                    i - j < currentChildrenLength;
                                     j--) {
                                   _selectedIndices[j] = true;
                                 }
                               } else {
-                                for (int j = i - 1;
-                                    i - j <= currentChildrenLength;
+                                for (int j = i;
+                                    i - j < currentChildrenLength;
                                     j--) {
                                   _selectedIndices.remove(j);
                                 }
@@ -973,349 +1405,8 @@ class GalleryBodyState extends State<GalleryBody>
             ),
             onTap: () => showDateLocateDialog(),
           ));
-        }
-
-        children.add(Wrap(
-          spacing: 2, // 主轴(水平)方向间距
-          runSpacing: 2.0, // 纵轴（垂直）方向间距
-          alignment: WrapAlignment.start,
-          children: currentChildren,
-        ));
-        if (preDateTime != null) {
-          _dateLocateMap[preDateTime]!.count = currentChildren.length;
-        }
-        currentScrollOffset -= 2;
-        _dateLocateMap[date] = LocateInfo(location: currentScrollOffset);
-        currentChildren = <Widget>[];
-        preDateTime = date;
-        if (currentDateTime == null || date.month != currentDateTime.month) {
-          children.add(
-            Container(
-              height: 90,
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, AppSpacing.xl, 0, AppSpacing.md),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: localeCode == 'zh'
-                          ? '${DateFormat('M', 'zh').format(date)}  '
-                          : '${DateFormat('MMMM', 'en').format(date)} ',
-                      style: textTheme.headlineLarge?.copyWith(
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    TextSpan(
-                      text: DateFormat('yyyy').format(date),
-                      style: textTheme.headlineLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-          currentScrollOffset += 90;
-        }
-        currentScrollOffset += 55;
-      }
-      bool needLoadThumbnail = false;
-      if (currentScrollOffset > scrollOffset - (2 * totalHeight) &&
-          currentScrollOffset < scrollOffset + (3 * totalHeight)) {
-        needLoadThumbnail = true;
-        if (!all[i].loadThumbnailFinished()) {
-          all[i].thumbnailDataAsync().then((value) {
-            if (mounted) setState(() {});
-          });
-        }
-      }
-      var child = GestureDetector(
-          onTap: () async {
-            if (stateModel.isSelectionMode) {
-              HapticFeedback.lightImpact();
-              toggleSelection(i);
-            } else {
-              Navigator.push(
-                context,
-                PageRouteBuilder(
-                  opaque: false,
-                  transitionDuration: const Duration(milliseconds: 300),
-                  reverseTransitionDuration: const Duration(milliseconds: 300),
-                  transitionsBuilder: (BuildContext context,
-                      Animation<double> animation,
-                      Animation<double> secondaryAnimation,
-                      Widget child) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: child,
-                    );
-                  },
-                  pageBuilder: (BuildContext context, _, __) =>
-                      GalleryViewerRoute(
-                    useLocal: widget.useLocal,
-                    originIndex: i,
-                  ),
-                ),
-              );
-            }
-          },
-          onLongPress: () async {
-            if (!stateModel.isSelectionMode) {
-              HapticFeedback.lightImpact();
-              toggleSelection(i);
-            }
-          },
-          child: Stack(
-            children: [
-              // image
-              Container(
-                  width: imgWidth,
-                  height: imgHeight,
-                  padding: const EdgeInsets.all(0),
-                  child: Hero(
-                    tag:
-                        "asset_${all[i].hasLocal ? "local" : "remote"}_${all[i].hasLocal ? all[i].local!.id : all[i].remote!.path}",
-                    child: needLoadThumbnail && all[i].loadThumbnailFinished()
-                        ? Image(
-                            image: all[i].thumbnailProvider(),
-                            fit: BoxFit.cover)
-                        : ThumbnailSkeleton(),
-                    flightShuttleBuilder: (BuildContext flightContext,
-                        Animation<double> animation,
-                        HeroFlightDirection flightDirection,
-                        BuildContext fromHeroContext,
-                        BuildContext toHeroContext) {
-                      // 自定义过渡动画小部件
-                      return AnimatedBuilder(
-                        animation: animation,
-                        builder: (BuildContext context, Widget? child) {
-                          return Opacity(
-                              opacity: animation.value,
-                              child: all[i].loadThumbnailFinished()
-                                  ? Image(
-                                      image: all[i].thumbnailProvider(),
-                                      fit: BoxFit.contain,
-                                    )
-                                  : ThumbnailSkeleton());
-                        },
-                      );
-                    },
-                  )),
-              Consumer<StateModel>(builder: (context, stateModel, child) {
-                return FutureBuilder<String>(
-                  future: all[i].name(),
-                  builder: (context, name) {
-                    double percent = 0;
-                    if (!widget.useLocal) {
-                      percent = name.data == null
-                          ? 0
-                          : stateModel.getDownloadPercent(name.data as String);
-                    } else {
-                      percent = stateModel.getUploadPercent(all[i].local!.id);
-                    }
-                    if (percent > 0) {
-                      return Positioned(
-                        bottom: 2,
-                        right: 4,
-                        width: 20,
-                        height: 20,
-                        child: Stack(
-                          children: [
-                            Center(
-                              child: Icon(
-                                  widget.useLocal
-                                      ? Icons.arrow_upward_outlined
-                                      : Icons.arrow_downward_outlined,
-                                  color: colorScheme.onPrimary,
-                                  size: 16),
-                            ),
-                            CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colorScheme.onPrimary,
-                              value: percent,
-                            )
-                          ],
-                        ),
-                      );
-                    }
-                    if (!widget.useLocal ||
-                        !settingModel.isRemoteStorageSetted) {
-                      return const SizedBox(width: 0, height: 0);
-                    }
-                    if (stateModel.lastRefreshUnsyncTime == null) {
-                      return Positioned(
-                          bottom: 2,
-                          right: 4,
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colorScheme.onPrimary,
-                          ));
-                    }
-                    var icon = Icons.cloud_off_outlined;
-                    if (stateModel.syncedIDs.contains(all[i].local!.id)) {
-                      icon = Icons.cloud_done_outlined;
-                    }
-                    return Positioned(
-                      bottom: 2,
-                      right: 4,
-                      child: Icon(
-                        icon,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    );
-                  },
-                );
-              }),
-              if (all[i].isLivePhoto())
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: Image.asset("assets/icon/live_photos.png"),
-                  ),
-                ),
-              // video icon
-              if (needLoadThumbnail && all[i].isVideo()) ...[
-                FutureBuilder(
-                    future: all[i].videoDuration(),
-                    builder: (context, snapshot) {
-                      if (snapshot.data == null ||
-                          snapshot.data == Duration.zero) {
-                        return const SizedBox(width: 0, height: 0);
-                      }
-                      final duration = snapshot.data!;
-                      return Positioned(
-                        top: 4,
-                        right: 28,
-                        child: Text(
-                          "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}",
-                          style: textTheme.labelMedium
-                              ?.copyWith(color: Colors.white),
-                        ),
-                      );
-                    }),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Icon(
-                    Icons.play_circle_fill,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ],
-
-              // selection
-              if (stateModel.isSelectionMode) ...[
-                if (_selectedIndices[i] ?? false)
-                  Container(
-                    width: imgWidth,
-                    height: imgHeight,
-                    color: colorScheme.scrim.withValues(alpha: 0.4),
-                  ),
-                Positioned(
-                  top: 2,
-                  left: 2,
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(AppRadius.small),
-                    ),
-                    child: Center(
-                      child: Checkbox(
-                        value: _selectedIndices[i] ?? false,
-                        onChanged: (value) async {
-                          toggleSelection(i);
-                        },
-                        shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.small)),
-                      ),
-                    ),
-                  ),
-                ),
-              ]
-            ],
-          ));
-      currentChildren.add(child);
-      if (currentChildren.length % columCount == 1) {
-        currentScrollOffset += imgHeight + 2;
-      }
-      currentDateTime = all[i].dateCreated();
-
-      if (i == all.length - 1) {
-        final currentChildrenLength = currentChildren.length;
-        bool selectedAll = true;
-        for (int j = i; i - j < currentChildrenLength; j--) {
-          if (!_selectedIndices.containsKey(j) || !_selectedIndices[j]!) {
-            selectedAll = false;
-            break;
-          }
-        }
-        DateFormat format = localeCode == 'zh'
-            ? DateFormat('M月d日 EEE', 'zh')
-            : DateFormat('EEE, MMM d', 'en');
-        children.add(GestureDetector(
-          child: Container(
-            height: 55,
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.md, 0, AppSpacing.md),
-            child: Row(
-              children: [
-                Text(
-                  format.format(currentDateTime),
-                  style: textTheme.titleMedium?.copyWith(
-                    color: textColor,
-                  ),
-                ),
-                Expanded(
-                    child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Transform.scale(
-                      scale: 1.2,
-                      child: Checkbox(
-                          value: selectedAll,
-                          shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.small)),
-                          onChanged: (isSelect) async {
-                            if (isSelect == null) {
-                              return;
-                            }
-                            if (isSelect) {
-                              for (int j = i;
-                                  i - j < currentChildrenLength;
-                                  j--) {
-                                _selectedIndices[j] = true;
-                              }
-                            } else {
-                              for (int j = i;
-                                  i - j < currentChildrenLength;
-                                  j--) {
-                                _selectedIndices.remove(j);
-                              }
-                            }
-                            HapticFeedback.lightImpact();
-                            updateSelection();
-                          }),
-                    ),
-                  ],
-                )),
-              ],
-            ),
-          ),
-          onTap: () => showDateLocateDialog(),
-        ));
+        else
+          children.add(SizedBox(height: 55 + groupSpans[groupIdx].cHeight));
         children.add(Wrap(
           spacing: 2, // 主轴(水平)方向间距
           runSpacing: 2.0, // 纵轴（垂直）方向间距
@@ -1480,3 +1571,31 @@ class CustomHalfCircleClipper extends CustomClipper<Rect> {
 }
 
 class _CustomScaleGestureRecognizer extends ScaleGestureRecognizer {}
+
+/// 天分组布局几何（contentBuilder 阶段 A 预计算，视口切片判定用）。
+class _DaySpan {
+  _DaySpan({required this.count});
+
+  final int count;
+
+  /// 本组月份序号（月头判定依据，与原实现一致：只比月份数字）
+  late int month;
+
+  /// 是否带月头
+  bool monthStart = false;
+
+  /// 月头偏移（-1 = 无月头）
+  double mOff = -1;
+
+  /// 日头（55px）偏移
+  late double hOff;
+
+  /// 天内容（Wrap）偏移
+  late double cOff;
+
+  /// 天内容高 = rows * (imgHeight + 2) - 2，与 Wrap 实际布局一致
+  late double cHeight;
+
+  /// 本组结束位置
+  late double end;
+}

@@ -26,6 +26,10 @@ class Asset extends ImageProvider<Asset> {
   bool hasRemote = false;
   AssetEntity? local;
   RemoteImage? remote;
+  // 实例级缓存：相册网格每次重建都会高频调用 dateCreated()/name()，
+  // 大库存量下重复解析正则/重复建 Future 是卡顿主因之一。
+  DateTime? _dateCreatedCache;
+  Future<String>? _nameFuture;
   Completer<Uint8List>? _thumbnailDataCompleter;
   Uint8List? _thumbnailData;
   bool _isThumbnailDataValid = true;
@@ -86,7 +90,9 @@ class Asset extends ImageProvider<Asset> {
     return localFile;
   }
 
-  Future<String> name() async {
+  Future<String> name() => _nameFuture ??= _nameUncached();
+
+  Future<String> _nameUncached() async {
     if (hasLocal) {
       String title;
       if (local!.title != null && local!.title != "") {
@@ -150,7 +156,9 @@ class Asset extends ImageProvider<Asset> {
     }
   }
 
-  DateTime dateCreated() {
+  DateTime dateCreated() => _dateCreatedCache ??= _dateCreatedUncached();
+
+  DateTime _dateCreatedUncached() {
     if (hasLocal) {
       return local!.createDateTime;
     }
