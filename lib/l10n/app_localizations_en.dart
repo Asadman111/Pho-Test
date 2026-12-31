@@ -453,4 +453,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed) {
     return 'Successfully synced $succeeded photos ($failed failed)';
   }
+
+  @override
+  String get importCatalog => 'Catalog import';
+
+  @override
+  String get importCatalogDesc =>
+      'Scan cloud storage to build a file index for much faster browsing. Re-run after adding new files to reconcile.';
+
+  @override
+  String get importStart => 'Start import';
+
+  @override
+  String get importRunning => 'Importing...';
+
+  @override
+  String get importScanned => 'Scanned';
+
+  @override
+  String get importIndexed => 'Indexed';
+
+  @override
+  String get importFailedCount => 'Failed';
+
+  @override
+  String get importDone => 'Import complete';
+
+  @override
+  String get importNotReady =>
+      'Cloud storage not ready. Configure it under Cloud storage first.';
 }

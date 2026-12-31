@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/setting_storage_route.dart';
+import 'package:img_syncer/widgets/import_catalog_dialog.dart';
 
 class SettingRoute extends StatefulWidget {
   const SettingRoute({Key? key}) : super(key: key);
@@ -38,7 +39,8 @@ class _SettingRouteState extends State<SettingRoute> {
                       style: Theme.of(context).textTheme.titleLarge),
                   subtitle: Text(l10n.desktopStorageSettingDesc,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           )),
                   onTap: () => showDialog(
                     context: context,
@@ -50,7 +52,18 @@ class _SettingRouteState extends State<SettingRoute> {
                     ),
                   ),
                 ),
-                
+                ListTile(
+                  leading: const Icon(Icons.storage),
+                  title: Text(l10n.importCatalog,
+                      style: Theme.of(context).textTheme.titleLarge),
+                  subtitle: Text(l10n.importCatalogDesc,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          )),
+                  onTap: () => showImportCatalogDialog(context),
+                ),
+
                 // const Divider(height: 10),
                 // ListTile(
                 //   leading: const Icon(Icons.info),

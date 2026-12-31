@@ -937,6 +937,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Successfully synced {succeeded} photos ({failed} failed)'**
   String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed);
+
+  /// No description provided for @importCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog import'**
+  String get importCatalog;
+
+  /// No description provided for @importCatalogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan cloud storage to build a file index for much faster browsing. Re-run after adding new files to reconcile.'**
+  String get importCatalogDesc;
+
+  /// No description provided for @importStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start import'**
+  String get importStart;
+
+  /// No description provided for @importRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing...'**
+  String get importRunning;
+
+  /// No description provided for @importScanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned'**
+  String get importScanned;
+
+  /// No description provided for @importIndexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed'**
+  String get importIndexed;
+
+  /// No description provided for @importFailedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get importFailedCount;
+
+  /// No description provided for @importDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Import complete'**
+  String get importDone;
+
+  /// No description provided for @importNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud storage not ready. Configure it under Cloud storage first.'**
+  String get importNotReady;
 }
 
 class _AppLocalizationsDelegate

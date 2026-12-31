@@ -440,4 +440,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String bgSyncSuccessNotificationBodyWithFailures(int succeeded, int failed) {
     return '成功同步 $succeeded 张照片（$failed 张失败）';
   }
+
+  @override
+  String get importCatalog => '目录库导入';
+
+  @override
+  String get importCatalogDesc => '扫描云存储建立文件索引，大幅加快浏览。新增文件后重新运行即可对账。';
+
+  @override
+  String get importStart => '开始导入';
+
+  @override
+  String get importRunning => '正在导入...';
+
+  @override
+  String get importScanned => '已扫描';
+
+  @override
+  String get importIndexed => '已入库';
+
+  @override
+  String get importFailedCount => '失败';
+
+  @override
+  String get importDone => '导入完成';
+
+  @override
+  String get importNotReady => '云存储未就绪，请先在云存储设置中完成配置。';
 }

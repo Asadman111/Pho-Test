@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:img_syncer/background_sync_route.dart';
+import 'package:img_syncer/cache/thumb_cache.dart';
 import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/widgets/import_catalog_dialog.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// 简化版设置页：选择相册、云存储、后台同步、清除缓存、关于。
@@ -22,9 +24,7 @@ class SettingsRouteState extends State<SettingsRoute> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.settings),
-      ),
+      appBar: AppBar(title: Text(l10n.settings)),
       body: ListView(
         children: [
           tile(
@@ -33,9 +33,7 @@ class SettingsRouteState extends State<SettingsRoute> {
             null,
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => const ChooseAlbumRoute(),
-              ),
+              MaterialPageRoute(builder: (context) => const ChooseAlbumRoute()),
             ),
           ),
           tile(
@@ -48,6 +46,12 @@ class SettingsRouteState extends State<SettingsRoute> {
                 builder: (context) => const SettingStorageRoute(),
               ),
             ),
+          ),
+          tile(
+            Icons.storage,
+            l10n.importCatalog,
+            null,
+            onTap: () => showImportCatalogDialog(context),
           ),
           if (Platform.isAndroid)
             tile(
@@ -74,9 +78,7 @@ class SettingsRouteState extends State<SettingsRoute> {
             null,
             onTap: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => const AboutRoute(),
-              ),
+              MaterialPageRoute(builder: (context) => const AboutRoute()),
             ),
           ),
         ],
@@ -84,24 +86,26 @@ class SettingsRouteState extends State<SettingsRoute> {
     );
   }
 
-  Widget tile(IconData icon, String title, String? subtitle,
-      {Function()? onTap}) {
+  Widget tile(
+    IconData icon,
+    String title,
+    String? subtitle, {
+    Function()? onTap,
+  }) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.paddingSmall),
       child: ListTile(
-        leading: Icon(
-          icon,
-          size: 28,
-          color: colorScheme.onSurfaceVariant,
-        ),
+        leading: Icon(icon, size: 28, color: colorScheme.onSurfaceVariant),
         title: Text(title, style: textTheme.titleLarge),
         subtitle: subtitle != null
-            ? Text(subtitle,
+            ? Text(
+                subtitle,
                 style: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
-                ))
+                ),
+              )
             : null,
         onTap: onTap,
       ),
@@ -110,58 +114,67 @@ class SettingsRouteState extends State<SettingsRoute> {
 
   void showClearCacheDialog(BuildContext context) {
     showDialog(
-        context: context,
-        builder: (context) {
-          return Dialog(
-            child: SizedBox(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.fromLTRB(30, 20, 20, 5),
-                    child: Text(
-                      l10n.clearCache,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+      context: context,
+      builder: (context) {
+        return Dialog(
+          child: SizedBox(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.fromLTRB(30, 20, 20, 5),
+                  child: Text(
+                    l10n.clearCache,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(30, 5, 20, 5),
-                    child: Text(
-                      l10n.clearCacheDescription,
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(0, 0, 20, 5),
-                        child: TextButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(l10n.cancel),
-                        ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(30, 5, 20, 5),
+                  child: Text(l10n.clearCacheDescription),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 20, 5),
+                      child: TextButton(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                        },
+                        child: Text(l10n.cancel),
                       ),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(0, 0, 20, 5),
-                        child: TextButton(
-                          onPressed: () {
-                            clearDiskCachedImages();
-                            PhotoManager.clearFileCache();
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(l10n.yes),
-                        ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 20, 5),
+                      child: TextButton(
+                        onPressed: () {
+                          clearDiskCachedImages();
+                          PhotoManager.clearFileCache();
+                          Navigator.of(context).pop();
+                        },
+                        child: Text(l10n.yes),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          );
-        });
+          ),
+        );
+      },
+    );
   }
+}
+
+/// 清除磁盘图片缓存。
+///
+/// 注：开源剥离时此函数的定义被误删（调用点仍在，导致设置页无法
+/// 编译），这里按"清除缓存"的语义重建：缩略图缓存目录 + 调用方
+/// 另行处理的 PhotoManager 缓存。不整删系统临时目录——里面有
+/// 正在使用的下载/分享文件。
+Future<void> clearDiskCachedImages() async {
+  await ThumbCache.clear();
 }
 
 /// 简化版关于页：显示应用名与版本（来自 pubspec）。
@@ -174,18 +187,19 @@ class AboutRoute extends StatelessWidget {
     // 版本号在构建时由 pubspec 注入，运行时读取。
     const version = '1.0.0';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.about),
-      ),
+      appBar: AppBar(title: Text(l10n.about)),
       body: ListView(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.paddingSmall,
-                vertical: AppSpacing.xs),
+              horizontal: AppSpacing.paddingSmall,
+              vertical: AppSpacing.xs,
+            ),
             child: ListTile(
-              title: Text(l10n.appVersion,
-                  style: Theme.of(context).textTheme.titleLarge),
+              title: Text(
+                l10n.appVersion,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               subtitle: Text(
                 'Pho - $version',
                 style: TextStyle(color: Theme.of(context).colorScheme.primary),
