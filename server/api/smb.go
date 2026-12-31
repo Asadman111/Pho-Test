@@ -40,6 +40,9 @@ func (a *api) SetDriveSMB(ctx context.Context, req *pb.SetDriveSMBRequest) (rsp 
 			}
 		}
 	}
+	a.smbAddr = req.Addr
+	// drive 指纹：变化时 imgmanager 会作废旧目录库缓存（见 SetDriveID）
+	a.im.SetDriveID(fmt.Sprintf("smb|%s|%s|%s", req.Addr, req.Share, req.Root))
 	return
 }
 
@@ -129,5 +132,6 @@ func (a *api) SetDriveSMBShare(ctx context.Context, req *pb.SetDriveSMBShareRequ
 		rsp.Success, rsp.Message = false, fmt.Sprintf("set root path failed: %s", e.Error())
 		return
 	}
+	a.im.SetDriveID(fmt.Sprintf("smb|%s|%s|%s", a.smbAddr, req.Share, req.Root))
 	return
 }

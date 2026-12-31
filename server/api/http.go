@@ -43,9 +43,19 @@ func (a *api) HttpHandler() http.Handler {
 func (a *api) httpHandler(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
+		switch r.URL.Path {
+		case "/import-status":
+			a.httpImportStatus(w, r)
+			return
+		case "/catalog-status":
+			a.httpCatalogStatus(w, r)
+			return
+		}
 		a.httpDownload(w, r)
 	case http.MethodPost:
-		if strings.HasPrefix(r.URL.Path, "/thumbnail/") {
+		if r.URL.Path == "/import" {
+			a.httpImport(w, r)
+		} else if strings.HasPrefix(r.URL.Path, "/thumbnail/") {
 			a.httpUploadThumbnail(w, r)
 		} else if strings.HasPrefix(r.URL.Path, "/live/") {
 			a.httpUploadLiveVideo(w, r)
@@ -79,13 +89,13 @@ func (a *api) httpUpload(w http.ResponseWriter, r *http.Request) {
 		dateTime = time.Now()
 	}
 	name := strings.TrimPrefix(path, "/")
-		name, err = sanitizePath(name)
-		if err != nil {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-		err = a.im.Upload(r.Body, length, encodeName(dateTime, name), dateTime, imgmanager.WithEncrypt(imgmanager.EncryptOption{
+	name, err = sanitizePath(name)
+	if err != nil {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
+	err = a.im.Upload(r.Body, length, encodeName(dateTime, name), dateTime, imgmanager.WithEncrypt(imgmanager.EncryptOption{
 		Type:     enctype,
 		Password: encPassword,
 	}), imgmanager.IsLivePhoto(isLivePhoto))
@@ -115,12 +125,12 @@ func (a *api) httpUploadThumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(path, "/thumbnail/")
-		name, err := sanitizePath(name)
-		if err != nil {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		date := r.Header.Get(HeaderDate)
+	name, err := sanitizePath(name)
+	if err != nil {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	date := r.Header.Get(HeaderDate)
 	enctype := getEncryptType(r.Header.Get(HeaderEncryptType))
 	encPassword := r.Header.Get(HeaderEncryptPassword)
 	isLivePhotoStr := r.Header.Get(HeaderIsLivePhoto)
@@ -163,12 +173,12 @@ func (a *api) httpUploadLiveVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(path, "/live/")
-		name, err := sanitizePath(name)
-		if err != nil {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		date := r.Header.Get(HeaderDate)
+	name, err := sanitizePath(name)
+	if err != nil {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	date := r.Header.Get(HeaderDate)
 	enctype := getEncryptType(r.Header.Get(HeaderEncryptType))
 	encPassword := r.Header.Get(HeaderEncryptPassword)
 	length := r.ContentLength
@@ -218,13 +228,13 @@ func (a *api) httpDownload(w http.ResponseWriter, r *http.Request) {
 		path = strings.TrimPrefix(path, "/live")
 	}
 	path = strings.TrimPrefix(path, "/")
-		cleaned, err := sanitizePath(path)
-		if err != nil {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		path = cleaned
-		enctype := getEncryptType(r.Header.Get(HeaderEncryptType))
+	cleaned, err := sanitizePath(path)
+	if err != nil {
+		http.Error(w, "invalid path", http.StatusBadRequest)
+		return
+	}
+	path = cleaned
+	enctype := getEncryptType(r.Header.Get(HeaderEncryptType))
 	encPassword := r.Header.Get(HeaderEncryptPassword)
 	rangeHeader := r.Header.Get("Range")
 	if rangeHeader != "" {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	pb "github.com/fregie/img_syncer/proto"
+	"github.com/fregie/img_syncer/server/catalog"
 	"github.com/fregie/img_syncer/server/util"
 )
 
@@ -36,6 +37,157 @@ type ImgManager struct {
 	wg        sync.WaitGroup
 	logger    *log.Logger
 	opt       Option
+
+	cat    *catalog.Catalog // 懒初始化，见 ensureCatalog
+	catMu  sync.Mutex
+	catDir string // 本地缓存目录，EnableCatalog 设置
+
+	importMu sync.Mutex
+	importer *catalog.Importer // 首次 StartImport 时创建
+}
+
+// StartImport 启动目录库导入扫描（异步，扫描远端整棵目录树）。
+// 已有扫描在跑时返回 already=true。重复运行安全：按 path 主键覆盖，
+// 可当对账用（NAS 上新增的文件重新导入即可入库）。
+func (im *ImgManager) StartImport() (already bool, err error) {
+	c := im.ensureCatalog()
+	if c == nil {
+		return false, fmt.Errorf("catalog not available (drive not set?)")
+	}
+	im.importMu.Lock()
+	if im.importer == nil {
+		im.importer = &catalog.Importer{}
+	}
+	imp := im.importer
+	im.importMu.Unlock()
+	return imp.Start(im.Drive(), c), nil
+}
+
+// ImportStatus 返回导入进度快照（HTTP 状态接口轮询用）。
+func (im *ImgManager) ImportStatus() catalog.ImportStatus {
+	im.importMu.Lock()
+	imp := im.importer
+	im.importMu.Unlock()
+	if imp == nil {
+		return catalog.ImportStatus{}
+	}
+	return imp.Status()
+}
+
+// CatalogStatus 返回目录库概况（条目数 / 是否待推送 / 是否已导入）。
+func (im *ImgManager) CatalogStatus() (count int, dirty, imported bool, err error) {
+	c := im.ensureCatalog()
+	if c == nil {
+		return 0, false, false, fmt.Errorf("catalog not available")
+	}
+	count, err = c.Count()
+	if err != nil {
+		return
+	}
+	imported, _ = c.Imported()
+	dirty = c.Dirty()
+	return
+}
+
+// EnableCatalog 设置目录库本地缓存目录并启动周期推送。
+// 由服务器启动时调用一次（run.go）；dir 为空则不启用目录库。
+func (im *ImgManager) EnableCatalog(dir string) {
+	if dir == "" {
+		return
+	}
+	im.catMu.Lock()
+	im.catDir = dir
+	im.catMu.Unlock()
+	go im.pushLoop()
+}
+
+// pushLoop 周期性把 dirty 的目录库推上云端。
+// ponytail: 固定 5 分钟间隔；若对实时性有要求，升级路径是每批
+// 同步完成后由 Dart 侧显式触发一次 Push（配合应用退后台钩子）。
+func (im *ImgManager) pushLoop() {
+	t := time.NewTicker(5 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-im.stopCh:
+			return
+		case <-t.C:
+			c := im.ensureCatalog()
+			if c == nil {
+				continue
+			}
+			d, unlock := im.drive()
+			if err := c.Push(d); err != nil {
+				im.logger.Println("Error pushing catalog:", err)
+			}
+			unlock()
+		}
+	}
+}
+
+// ensureCatalog 懒初始化并返回目录库；不可用时返回 nil（未设目录 /
+// drive 未就绪 / 网络错误），调用方回退原有路径，下次调用再重试。
+// 注意：不得在持有 drive 读锁时调用——内部再取 drive() 会与
+// SetDrive 的写锁互等造成死锁。
+func (im *ImgManager) ensureCatalog() *catalog.Catalog {
+	im.catMu.Lock()
+	defer im.catMu.Unlock()
+	if im.cat != nil {
+		return im.cat
+	}
+	if im.catDir == "" {
+		return nil
+	}
+	// Close 之后禁止 pushLoop 再把句柄开回来（否则关闭后文件仍被占用）
+	select {
+	case <-im.stopCh:
+		return nil
+	default:
+	}
+	d, unlock := im.drive()
+	defer unlock()
+	local := filepath.Join(im.catDir, "catalog.db")
+	if err := catalog.Pull(d, local); err != nil {
+		return nil
+	}
+	c, err := catalog.Open(local)
+	if err != nil {
+		im.logger.Println("Error opening catalog:", err)
+		return nil
+	}
+	im.cat = c
+	return c
+}
+
+// noteUploaded 上传成功后在目录库记一行。best-effort：
+// 索引失败只记日志，不影响上传结果（索引可由扫描重建）。
+func (im *ImgManager) noteUploaded(path, name string, date time.Time, size int64, isLive bool) {
+	c := im.ensureCatalog()
+	if c == nil {
+		return
+	}
+	f := catalog.File{
+		Path:        path,
+		Name:        name,
+		Date:        date,
+		Size:        size,
+		ContentType: mime.TypeByExtension(strings.TrimSuffix(filepath.Ext(path), ".aes")),
+		IsLivePhoto: isLive,
+	}
+	if err := c.Upsert(f); err != nil {
+		im.logger.Println("Error upserting catalog:", err)
+	}
+}
+
+// noteDeleted 删除成功后同步移除目录行。
+func (im *ImgManager) noteDeleted(path string) {
+	c := im.ensureCatalog()
+	if c == nil {
+		return
+	}
+	if err := c.Delete(path); err != nil {
+		im.logger.Println("Error deleting catalog row:", err)
+	}
 }
 
 type Option struct {
@@ -84,6 +236,34 @@ func (im *ImgManager) SetDrive(dri StorageDrive) {
 	im.dri = dri
 }
 
+const driveIDFile = "drive.id"
+
+// SetDriveID 记录 drive 指纹（如 "smb|addr|share|root"），由 api 层在
+// drive 配置成功后调用。指纹变化 = 用户换了存储：旧目录库缓存作废
+// （它索引的是上一个存储的文件），下次 ensureCatalog 从新 drive 重新
+// Pull；指纹相同（如每次启动重连同一配置）则保留本地缓存与 sidecar，
+// 避免每次启动重新下载整库，也不会误删尚未推送的增量行。
+func (im *ImgManager) SetDriveID(id string) {
+	if id == "" {
+		return
+	}
+	im.catMu.Lock()
+	defer im.catMu.Unlock()
+	if im.catDir == "" {
+		return
+	}
+	idPath := filepath.Join(im.catDir, driveIDFile)
+	if old, err := os.ReadFile(idPath); err == nil && string(old) == id {
+		return
+	}
+	if im.cat != nil {
+		im.cat.Close()
+		im.cat = nil
+	}
+	catalog.RemoveLocal(filepath.Join(im.catDir, "catalog.db"))
+	os.WriteFile(idPath, []byte(id), 0o600) //nolint:errcheck
+}
+
 func (im *ImgManager) Drive() StorageDrive {
 	im.driveMu.RLock()
 	defer im.driveMu.RUnlock()
@@ -94,6 +274,12 @@ func (im *ImgManager) Drive() StorageDrive {
 func (im *ImgManager) Close() error {
 	close(im.stopCh)
 	im.wg.Wait()
+	im.catMu.Lock()
+	if im.cat != nil {
+		im.cat.Close()
+		im.cat = nil
+	}
+	im.catMu.Unlock()
 	return nil
 }
 
@@ -134,7 +320,6 @@ func (im *ImgManager) runWorker() {
 		}
 	}
 }
-
 
 type Options struct {
 	EncyptOption EncryptOption
@@ -222,6 +407,7 @@ func (im *ImgManager) Upload(content io.Reader, contentSize int64, name string, 
 	for _, opt := range opts {
 		opt(&options)
 	}
+	plainSize := contentSize // 目录库记原始大小，非加密后大小
 	path := im.genPath(name, date, options)
 	if content == nil {
 		return fmt.Errorf("content is nil")
@@ -235,11 +421,16 @@ func (im *ImgManager) Upload(content io.Reader, contentSize int64, name string, 
 		contentSize = EncryptedContentSize(contentSize, options.EncyptOption.Type)
 	}
 	d, unlock := im.drive()
-	defer unlock()
 	e := d.Upload(path, &sizeCheckReader{r: reader, want: contentSize}, contentSize, date)
+	unlock()
 	if e != nil {
 		im.logger.Println("Error uploading:", e)
 		return fmt.Errorf("error uploading: %w", e)
+	}
+	// Live photo 的照片本体不进列表（RangeByDate 只列 live_ 目录里的视频），
+	// 规范行由 UploadLiveVideo 写入，避免目录库出现幽灵条目。
+	if !options.IsLivePhoto {
+		im.noteUploaded(path, name, date, plainSize, false)
 	}
 	return nil
 }
@@ -280,6 +471,7 @@ func (im *ImgManager) UploadLiveVideo(content io.Reader, size int64, name string
 	if content == nil {
 		return fmt.Errorf("thumbnail content is nil")
 	}
+	plainSize := size
 	path := im.genPath(name, date, options)
 	reader, err := EncryptedReaderWraper(io.NopCloser(content), options.EncyptOption)
 	if err != nil {
@@ -290,12 +482,14 @@ func (im *ImgManager) UploadLiveVideo(content io.Reader, size int64, name string
 		size = EncryptedContentSize(size, options.EncyptOption.Type)
 	}
 	d, unlock := im.drive()
-	defer unlock()
 	e := d.Upload(path, &sizeCheckReader{r: reader, want: size}, size, date)
+	unlock()
 	if e != nil {
 		im.logger.Printf("Error uploading %s: %s", path, e)
 		return fmt.Errorf("error uploading %s thumbnail: %w", path, e)
 	}
+	// live_ 目录里的视频就是 RangeByDate 列出的规范行（IsLivePhoto=true）
+	im.noteUploaded(path, name, date, plainSize, true)
 	return nil
 }
 
@@ -593,8 +787,11 @@ func (im *ImgManager) GetLiveVideoOffset(path string, offset int64, opts ...Opti
 }
 
 func (im *ImgManager) DeleteSingleImg(path string) error {
-	if path != "" {
-		d, unlock := im.drive()
+	if path == "" {
+		return nil
+	}
+	d, unlock := im.drive()
+	err := func() error {
 		defer unlock()
 		err := d.Delete(filepath.Join(defaultThumbnailDir, path))
 		if err != nil {
@@ -615,8 +812,11 @@ func (im *ImgManager) DeleteSingleImg(path string) error {
 			}
 		}
 		return d.Delete(path)
+	}()
+	if err == nil {
+		im.noteDeleted(path)
 	}
-	return nil
+	return err
 }
 
 func (im *ImgManager) DeleteSingleImgAsync(path string) {
@@ -645,6 +845,9 @@ type ImgInfo struct {
 }
 
 func (im *ImgManager) RangeByDate(date time.Time, f func(info ImgInfo) bool) error {
+	if im.rangeByCatalog(date, f) {
+		return nil
+	}
 	d, unlock := im.drive()
 	defer unlock()
 	t := date
@@ -773,6 +976,39 @@ func (im *ImgManager) RangeByDate(date time.Time, f func(info ImgInfo) bool) err
 		}
 	}
 	return nil
+}
+
+// rangeByCatalog 用目录库服务列表请求。目录库不可用 / 未导入 /
+// 首页查询失败时返回 false，调用方回退远端目录扫描（旧行为）——
+// 保证没导入过的用户永远不会看到空相册。导入完成后（imported 标志）
+// 才切 DB 读路径，避免部分导入的库把云端相册显示成残缺。
+func (im *ImgManager) rangeByCatalog(date time.Time, f func(ImgInfo) bool) bool {
+	c := im.ensureCatalog()
+	if c == nil {
+		return false
+	}
+	imported, err := c.Imported()
+	if err != nil || !imported {
+		return false
+	}
+	const chunk = 500
+	offset := 0
+	for {
+		files, err := c.ListByDate(date, offset, chunk)
+		if err != nil {
+			im.logger.Println("Error listing catalog:", err)
+			return offset == 0 // 首页失败→回退扫描；中途失败→保留已吐出的部分
+		}
+		for _, fi := range files {
+			if !f(ImgInfo{Path: fi.Path, Size: fi.Size, IsLivePhoto: fi.IsLivePhoto}) {
+				return true
+			}
+		}
+		if len(files) < chunk {
+			return true
+		}
+		offset += chunk
+	}
 }
 
 func (im *ImgManager) listDir(d StorageDrive, path string) ([]fs.FileInfo, error) {

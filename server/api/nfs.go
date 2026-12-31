@@ -27,6 +27,7 @@ func (a *api) SetDriveNFS(ctx context.Context, req *pb.SetDriveNFSRequest) (rsp 
 			return
 		}
 	}
+	a.im.SetDriveID(fmt.Sprintf("nfs|%s|%s", req.Addr, req.Root))
 	return
 }
 

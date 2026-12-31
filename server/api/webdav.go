@@ -29,6 +29,7 @@ func (a *api) SetDriveWebdav(ctx context.Context, req *pb.SetDriveWebdavRequest)
 			return
 		}
 	}
+	a.im.SetDriveID(fmt.Sprintf("webdav|%s|%s", req.Addr, req.Root))
 	return
 }
 

@@ -12,9 +12,10 @@ import (
 )
 
 type api struct {
-	im                *imgmanager.ImgManager
-	httpPort          int
-	startTime         time.Time
+	im        *imgmanager.ImgManager
+	httpPort  int
+	startTime time.Time
+	smbAddr   string // SetDriveSMBShare 拼指纹用（该请求本身不带 addr）
 
 	pb.UnimplementedImgSyncerServer
 }
