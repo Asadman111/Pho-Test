@@ -31,21 +31,14 @@ class _TestAsset extends Asset {
   DateTime dateCreated() => _dateCreated;
 }
 
-/// 用指定 SettingModel 调用 shouldSyncAsset
-bool callShouldSync(Asset asset,
-    {Map<String, bool>? uploadedIds, SettingModel? sm}) {
-  final smUse = sm ?? settingModel;
-  final old = settingModel;
-  if (sm != null) settingModel = smUse;
-  try {
-    final ext = (asset.localTitle != null && asset.localTitle!.contains('.'))
-        ? '.${asset.localTitle!.split('.').last}'
-        : 'jpg';
-    final id = (asset is _TestAsset) ? asset.assetId : 'unknown';
-    return shouldSyncAsset(asset, id, uploadedIds ?? {}, ext);
-  } finally {
-    if (sm != null) settingModel = old;
-  }
+/// 调用 shouldSyncAsset（开源版判定只依赖 uploadedIds，见
+/// background_runner.dart：Pro 过滤逻辑已随剥离移除）
+bool callShouldSync(Asset asset, {Map<String, bool>? uploadedIds}) {
+  final ext = (asset.localTitle != null && asset.localTitle!.contains('.'))
+      ? '.${asset.localTitle!.split('.').last}'
+      : 'jpg';
+  final id = (asset is _TestAsset) ? asset.assetId : 'unknown';
+  return shouldSyncAsset(asset, id, uploadedIds ?? {}, ext);
 }
 
 void main() {
@@ -72,77 +65,8 @@ void main() {
       );
     });
 
-    test('filterNoVideo 过滤视频', () {
-      final sm = SettingModel();
-      sm.setFilterSwitch(true);
-      sm.setFilterNoVideo(true);
-      final video =
-          _TestAsset(id: 'v1', isVideoFlag: true, dateCreated: DateTime(2024, 6, 1));
-      expect(callShouldSync(video, sm: sm), isFalse);
-    });
-
-    test('filterNoImage 过滤图片', () {
-      final sm = SettingModel();
-      sm.setFilterSwitch(true);
-      sm.setFilterNoImage(true);
-      final image =
-          _TestAsset(id: 'i1', isVideoFlag: false, dateCreated: DateTime(2024, 6, 1));
-      expect(callShouldSync(image, sm: sm), isFalse);
-    });
-
-    test('filterAfter 过滤过旧的照片', () {
-      final sm = SettingModel();
-      sm.setFilterSwitch(true);
-      sm.setFilterAfter(DateTime(2024, 6, 15));
-      final oldPhoto =
-          _TestAsset(id: 'old1', isVideoFlag: false, dateCreated: DateTime(2024, 6, 1));
-      expect(callShouldSync(oldPhoto, sm: sm), isFalse);
-    });
-
-    test('filterBefore 不过滤同日照片（不含 +1天偏差）', () {
-      // BUG 修复核心：columnBuilder 之前用了 .add(Duration(days: 1))
-      // 现在统一为 isAfter(filterBefore!) 不含偏移
-      final sm = SettingModel();
-      sm.setFilterSwitch(true);
-      sm.setFilterBefore(DateTime(2024, 6, 1));
-      final sameDay = _TestAsset(
-          id: 'same', isVideoFlag: false, dateCreated: DateTime(2024, 6, 1));
-      // 同日 != isAfter，通过
-      expect(callShouldSync(sameDay, sm: sm), isTrue);
-
-      final nextDay = _TestAsset(
-          id: 'next', isVideoFlag: false, dateCreated: DateTime(2024, 6, 2));
-      // 6/2 > 6/1 → isAfter → 被过滤
-      expect(callShouldSync(nextDay, sm: sm), isFalse);
-    });
-
-    test('filterTypeMap 根据扩展名过滤', () {
-      final sm = SettingModel();
-      sm.setFilterSwitch(true);
-      sm.filterTypeMap['.gif'] = false;
-      final gif = _TestAsset(
-          id: 'g1',
-          isVideoFlag: false,
-          dateCreated: DateTime(2024, 6, 1),
-          title: 'test.gif');
-      expect(callShouldSync(gif, sm: sm), isFalse);
-
-      final jpg = _TestAsset(
-          id: 'j1',
-          isVideoFlag: false,
-          dateCreated: DateTime(2024, 6, 1),
-          title: 'test.jpg');
-      expect(callShouldSync(jpg, sm: sm), isTrue);
-    });
-
-    test('filter 未启用时全部通过', () {
-      final sm = SettingModel();
-      sm.setFilterSwitch(false);
-      sm.setFilterNoVideo(true);
-      final video =
-          _TestAsset(id: 'v2', isVideoFlag: true, dateCreated: DateTime(2024, 6, 1));
-      expect(callShouldSync(video, sm: sm), isTrue);
-    });
+    // Pro 过滤器测试（filterNoVideo/filterNoImage/filterAfter/filterBefore/
+    // filterTypeMap）已随开源剥离移除：开源版 shouldSyncAsset 只检查是否已上传。
   });
 
   group('failedTimes 断连检测', () {

@@ -31,6 +31,9 @@ void main() {
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       port = server.port;
       httpBaseUrl = 'http://127.0.0.1:$port';
+      // 让 checkServer() 短路（60s 内"存活"），避免测试环境 ping 真实 gRPC
+      // 失败后落入 catch 分支引用未初始化的 grpcPort。
+      lastAliveTime = DateTime.now();
       omitContentLength = false;
 
       server.listen((request) {

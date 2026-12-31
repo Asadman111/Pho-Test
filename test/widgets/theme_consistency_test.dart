@@ -71,6 +71,9 @@ void main() {
         'gallery_viewer_route.dart', // Colors.black(L441)+white(L446,L673)
         'video_route.dart',         // Colors.black(L97)+white(L74,L116)
         'buy_route.dart',           // Colors.white(L91)
+        // 照片/视频缩略图上的叠加徽标（同步状态图标、时长、播放按钮），
+        // 白色压在任意照片背景上都必须可读，属有意设计。
+        'gallery_body.dart',        // Colors.white ×3（L1167/L1200/L1209）
       };
 
       final pattern = RegExp(r'Colors\.(black|white|grey|orange|green|red|blue)\b');

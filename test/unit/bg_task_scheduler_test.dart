@@ -40,13 +40,12 @@ void main() {
     expect(capturedArgs, isNull);
   });
 
-  test('native 端未注册 handler 时抛 MissingPluginException（契约不吞错）',
-      () async {
+  test('native 端未注册 handler 时只记日志、不抛异常', () async {
     messenger.setMockMethodCallHandler(channel, null);
 
-    expect(
-      () => scheduleBgTaskViaChannel(),
-      throwsA(isA<MissingPluginException>()),
-    );
+    // 代码契约（见 bg_task_scheduler.dart 头注释）：iOS 模拟器上
+    // BGTaskScheduler 恒抛 unavailable，真机 backgroundRefreshStatus 受限
+    // 也属非致命——吞错+日志是为了不打断应用初始化。
+    await scheduleBgTaskViaChannel(); // 正常返回即通过
   });
 }
