@@ -142,7 +142,7 @@ func TestSerialDownloadWithOffset(t *testing.T) {
 		if err != nil {
 			t.Fatalf("串行下载 %d 失败: %v", i, err)
 		}
-	dat := make([]byte, segmentSize)
+		dat := make([]byte, segmentSize)
 		_, readErr := io.ReadFull(reader, dat)
 		reader.Close()
 		if readErr != nil {

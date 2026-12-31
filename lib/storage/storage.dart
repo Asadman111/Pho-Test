@@ -37,7 +37,8 @@ RemoteStorage storage = RemoteStorage("127.0.0.1", 10000);
 bool shouldDeleteLocalFileAfterUpload({
   required bool isIOS,
   required bool uploadSucceeded,
-}) => isIOS && uploadSucceeded;
+}) =>
+    isIOS && uploadSucceeded;
 
 /// 测试注入用的 override，非 null 时替换 storage 全局变量
 RemoteStorageClient? _storageOverride;
@@ -248,9 +249,8 @@ class RemoteStorage implements RemoteStorageClient {
         // upload origin image
         var req = http.StreamedRequest("POST", Uri.parse("$httpBaseUrl/$name"));
         req.headers['Image-Date'] = dateStr;
-        req.headers['Image-Is-Live-Photo'] = asset.isLivePhoto
-            ? "true"
-            : "false";
+        req.headers['Image-Is-Live-Photo'] =
+            asset.isLivePhoto ? "true" : "false";
         if (settingModel.enableEncrypt) {
           req.headers['Image-Encrypt-Type'] = encryptionTypeName(
             settingModel.encryptionType,
@@ -291,9 +291,8 @@ class RemoteStorage implements RemoteStorageClient {
             Uri.parse("$httpBaseUrl/live/$videoName"),
           );
           req.headers['Image-Date'] = dateStr;
-          req.headers['Image-Is-Live-Photo'] = asset.isLivePhoto
-              ? "true"
-              : "false";
+          req.headers['Image-Is-Live-Photo'] =
+              asset.isLivePhoto ? "true" : "false";
           if (settingModel.enableEncrypt) {
             req.headers['Image-Encrypt-Type'] = encryptionTypeName(
               settingModel.encryptionType,
@@ -393,6 +392,17 @@ class RemoteStorage implements RemoteStorageClient {
   }
 }
 
+/// 缩略图下载失败：携带 HTTP 状态码，供调用方区分"确定性失败（4xx，
+/// 不重试）"与"瞬时失败（网络/5xx，可重试）"。
+class ThumbnailFetchException implements Exception {
+  final int? statusCode;
+  final String message;
+  ThumbnailFetchException(this.statusCode, this.message);
+
+  @override
+  String toString() => message;
+}
+
 class RemoteImage {
   ImgSyncerClient cli;
   String path;
@@ -436,7 +446,8 @@ class RemoteImage {
     final response = await httpClient.send(request);
     if (response.statusCode != 200) {
       final errMsg = await response.stream.bytesToString();
-      throw Exception(
+      throw ThumbnailFetchException(
+        response.statusCode,
         "get [$urlPath] thumbnail failed: [${response.reasonPhrase}] $errMsg",
       );
     }
@@ -474,6 +485,15 @@ class RemoteImage {
         return bytes;
       } catch (e) {
         logger.addLog("get $path thumbnail failed: $e");
+        // 4xx 是确定性失败（文件不存在/无权限）：重试无意义，
+        // 立即放弃。大库存量缩略图缺失时，旧逻辑 3 次重试 × 全网格
+        // 会造成请求风暴与 UI 卡顿。
+        if (e is ThumbnailFetchException &&
+            e.statusCode != null &&
+            e.statusCode! >= 400 &&
+            e.statusCode! < 500) {
+          break;
+        }
         retryCount++;
         await Future.delayed(const Duration(milliseconds: 100));
       }

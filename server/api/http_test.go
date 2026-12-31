@@ -30,9 +30,9 @@ func (m *mockDrive) DownloadWithOffset(path string, offset int64) (io.ReadCloser
 	}
 	return io.NopCloser(bytes.NewReader(m.content[offset:])), int64(len(m.content)), nil
 }
-func (m *mockDrive) Delete(path string) error    { return nil }
+func (m *mockDrive) Delete(path string) error                            { return nil }
 func (m *mockDrive) Range(dir string, deal func(fs.FileInfo) bool) error { return nil }
-func (m *mockDrive) Close() error                { return nil }
+func (m *mockDrive) Close() error                                        { return nil }
 
 func newTestAPI() *api {
 	im := imgmanager.NewImgManager(imgmanager.Option{WorkerNum: 1})

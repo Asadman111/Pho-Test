@@ -3,6 +3,8 @@ import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/storageform/smbform.dart';
 import 'package:img_syncer/storageform/webdavform.dart';
 import 'package:img_syncer/storageform/nfsform.dart';
+import 'package:img_syncer/storageform/localform.dart';
+import 'package:img_syncer/util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:img_syncer/state_model.dart';
 import 'package:img_syncer/global.dart';
@@ -70,6 +72,9 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
       case Drive.nfs:
         form = const NFSForm();
         break;
+      case Drive.local:
+        form = const LocalForm();
+        break;
       default:
         form = const Text('Not implemented');
     }
@@ -82,14 +87,16 @@ class SettingStorageRouteBodyState extends State<SettingStorageRouteBody> {
                 vertical: AppSpacing.paddingSmall),
             child: TextField(
               readOnly: true,
-              controller: TextEditingController(
-                  text: driveName[currentDrive]),
+              controller: TextEditingController(text: driveName[currentDrive]),
               decoration: InputDecoration(
                   labelText: l10n.remoteStorageType,
                   suffixIcon: PopupMenuButton<String>(
                     icon: const Icon(Icons.arrow_drop_down),
                     itemBuilder: (BuildContext context) {
+                      // Local 仅桌面端有意义（手机相册在本地存储上没有同步场景）
                       return driveName.values
+                          .where(
+                              (v) => isDesktop() || v != driveName[Drive.local])
                           .map((String value) => PopupMenuItem<String>(
                                 value: value,
                                 child: Text(value),

@@ -52,10 +52,10 @@ func newWebdavStub(t *testing.T, defaultContent []byte) *webdavStub {
 	return stub
 }
 
-func (ws *webdavStub) URL() string                  { return ws.srv.URL }
+func (ws *webdavStub) URL() string                   { return ws.srv.URL }
 func (ws *webdavStub) setMkcolDelay(d time.Duration) { ws.mkcolDelay = d }
-func (ws *webdavStub) maxConcurrentMkcol() int32      { return atomic.LoadInt32(&ws.maxInFlight) }
-func (ws *webdavStub) getStatCount() int32            { return atomic.LoadInt32(&ws.statCount) }
+func (ws *webdavStub) maxConcurrentMkcol() int32     { return atomic.LoadInt32(&ws.maxInFlight) }
+func (ws *webdavStub) getStatCount() int32           { return atomic.LoadInt32(&ws.statCount) }
 
 func (ws *webdavStub) addFile(path string, content []byte) {
 	ws.mu.Lock()

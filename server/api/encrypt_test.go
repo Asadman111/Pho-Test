@@ -398,10 +398,10 @@ func (s *EncryptTestSuite) TestEncryptRangeGcmLiveVideoSMB() {
 // TestEncryptLiveVideoRejectsRangeOnCfb 验证 CFB 加密的 Live Video 拒绝 Range 下载。
 //
 // 背景：
-// 1) CFB 加密入口已在 EncryptedReaderWraper 中弃用并拒绝（运行时返回
-//    "CFB encryption is deprecated, use GCM"），因此无法通过 HTTP /live/ 上传 CFB 文件。
-// 2) GetLiveVideoOffset 通过 util.IsVideo 匹配视频文件，.aes 后缀不在视频扩展名列表，
-//    导致其加密分支（GCM/CFB）对 .aes 文件不可达——这是预存的已知限制。
+//  1. CFB 加密入口已在 EncryptedReaderWraper 中弃用并拒绝（运行时返回
+//     "CFB encryption is deprecated, use GCM"），因此无法通过 HTTP /live/ 上传 CFB 文件。
+//  2. GetLiveVideoOffset 通过 util.IsVideo 匹配视频文件，.aes 后缀不在视频扩展名列表，
+//     导致其加密分支（GCM/CFB）对 .aes 文件不可达——这是预存的已知限制。
 //
 // 为覆盖 CFB 对 Range 的拒绝语义，本测试直接在 SMB share 上写入一个 legacy CFB 格式
 // 的 .aes 文件（IV(16B) + AES-128-CFB 密文），然后从两条路径验证拒绝：

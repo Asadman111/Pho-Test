@@ -48,6 +48,22 @@ func (f *fakeDrive) Download(p string) (io.ReadCloser, int64, error) {
 	return r, fi.Size(), nil
 }
 
+func (f *fakeDrive) DownloadWithOffset(p string, offset int64) (io.ReadCloser, int64, error) {
+	fi, err := os.Stat(f.full(p))
+	if err != nil {
+		return nil, 0, err
+	}
+	r, err := os.Open(f.full(p))
+	if err != nil {
+		return nil, 0, err
+	}
+	if _, err := r.Seek(offset, io.SeekStart); err != nil {
+		r.Close()
+		return nil, 0, err
+	}
+	return r, fi.Size(), nil
+}
+
 func (f *fakeDrive) Range(dir string, deal func(fs.FileInfo) bool) error {
 	entries, err := os.ReadDir(f.full(dir))
 	if err != nil {

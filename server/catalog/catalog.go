@@ -57,6 +57,8 @@ type Drive interface {
 	Upload(string, io.ReadCloser, int64, time.Time) error
 	IsExist(string) (bool, error)
 	Download(string) (io.ReadCloser, int64, error)
+	// DownloadWithOffset 用于导入时只读文件头部解 EXIF（本地/Range 协议便宜）
+	DownloadWithOffset(string, int64) (io.ReadCloser, int64, error)
 	Range(string, func(fs.FileInfo) bool) error
 }
 

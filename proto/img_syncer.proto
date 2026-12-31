@@ -19,6 +19,8 @@ service ImgSyncer {
   // NFS Drive
   rpc SetDriveNFS (SetDriveNFSRequest) returns (SetDriveNFSResponse) {}
   rpc ListDriveNFSDir (ListDriveNFSDirRequest) returns (ListDriveNFSDirResponse) {}
+  // Local Drive（本地文件夹，桌面端主形态）
+  rpc SetDriveLocal (SetDriveLocalRequest) returns (SetDriveLocalResponse) {}
   // Ping
   rpc Ping (PingRequest) returns (PingResponse) {}
 }
@@ -162,6 +164,15 @@ message ListDriveNFSDirResponse {
   bool success = 1;
   string message = 2;
   repeated string dirs = 3;
+}
+
+message SetDriveLocalRequest {
+  string root = 1; // 本地文件夹绝对路径
+}
+
+message SetDriveLocalResponse {
+  bool success = 1;
+  string message = 2;
 }
 
 message PingRequest {}

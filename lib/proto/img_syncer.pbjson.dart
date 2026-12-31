@@ -405,6 +405,32 @@ final $typed_data.Uint8List listDriveNFSDirResponseDescriptor = $convert.base64D
     'ChdMaXN0RHJpdmVORlNEaXJSZXNwb25zZRIYCgdzdWNjZXNzGAEgASgIUgdzdWNjZXNzEhgKB2'
     '1lc3NhZ2UYAiABKAlSB21lc3NhZ2USEgoEZGlycxgDIAMoCVIEZGlycw==');
 
+@$core.Deprecated('Use setDriveLocalRequestDescriptor instead')
+const SetDriveLocalRequest$json = {
+  '1': 'SetDriveLocalRequest',
+  '2': [
+    {'1': 'root', '3': 1, '4': 1, '5': 9, '10': 'root'},
+  ],
+};
+
+/// Descriptor for `SetDriveLocalRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setDriveLocalRequestDescriptor = $convert.base64Decode(
+    'ChRTZXREcml2ZUxvY2FsUmVxdWVzdBISCgRyb290GAEgASgJUgRyb290');
+
+@$core.Deprecated('Use setDriveLocalResponseDescriptor instead')
+const SetDriveLocalResponse$json = {
+  '1': 'SetDriveLocalResponse',
+  '2': [
+    {'1': 'success', '3': 1, '4': 1, '5': 8, '10': 'success'},
+    {'1': 'message', '3': 2, '4': 1, '5': 9, '10': 'message'},
+  ],
+};
+
+/// Descriptor for `SetDriveLocalResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setDriveLocalResponseDescriptor = $convert.base64Decode(
+    'ChVTZXREcml2ZUxvY2FsUmVzcG9uc2USGAoHc3VjY2VzcxgBIAEoCFIHc3VjY2VzcxIYCgdtZX'
+    'NzYWdlGAIgASgJUgdtZXNzYWdl');
+
 @$core.Deprecated('Use pingRequestDescriptor instead')
 const PingRequest$json = {
   '1': 'PingRequest',

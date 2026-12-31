@@ -225,8 +225,8 @@ func TestNfsFSInfoUpdatesTTL(t *testing.T) {
 
 // errorReader 是一个在读取指定字节数后返回错误的 io.Reader。
 type errorReader struct {
-	data  []byte
-	pos   int
+	data   []byte
+	pos    int
 	failAt int
 }
 

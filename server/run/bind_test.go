@@ -87,7 +87,7 @@ func TestStandaloneAllowsExternal(t *testing.T) {
 	checks := map[string]string{
 		"grpcAddr flag 默认值": `grpcAddr    = flag.String("grpcAddr", "0.0.0.0:50051"`,
 		"httpAddr flag 默认值": `httpAddr    = flag.String("httpAddr", "0.0.0.0:8000"`,
-		"pprof 调试地址":    `http.ListenAndServe("0.0.0.0:6060"`,
+		"pprof 调试地址":        `http.ListenAndServe("0.0.0.0:6060"`,
 	}
 
 	for name, expected := range checks {

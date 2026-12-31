@@ -1794,6 +1794,120 @@ class ListDriveNFSDirResponse extends $pb.GeneratedMessage {
   $core.List<$core.String> get dirs => $_getList(2);
 }
 
+class SetDriveLocalRequest extends $pb.GeneratedMessage {
+  factory SetDriveLocalRequest({
+    $core.String? root,
+  }) {
+    final $result = create();
+    if (root != null) {
+      $result.root = root;
+    }
+    return $result;
+  }
+  SetDriveLocalRequest._() : super();
+  factory SetDriveLocalRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetDriveLocalRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetDriveLocalRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'img_syncer'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'root')
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetDriveLocalRequest clone() => SetDriveLocalRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetDriveLocalRequest copyWith(void Function(SetDriveLocalRequest) updates) => super.copyWith((message) => updates(message as SetDriveLocalRequest)) as SetDriveLocalRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetDriveLocalRequest create() => SetDriveLocalRequest._();
+  SetDriveLocalRequest createEmptyInstance() => create();
+  static $pb.PbList<SetDriveLocalRequest> createRepeated() => $pb.PbList<SetDriveLocalRequest>();
+  @$core.pragma('dart2js:noInline')
+  static SetDriveLocalRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetDriveLocalRequest>(create);
+  static SetDriveLocalRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get root => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set root($core.String v) { $_setString(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasRoot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRoot() => clearField(1);
+}
+
+class SetDriveLocalResponse extends $pb.GeneratedMessage {
+  factory SetDriveLocalResponse({
+    $core.bool? success,
+    $core.String? message,
+  }) {
+    final $result = create();
+    if (success != null) {
+      $result.success = success;
+    }
+    if (message != null) {
+      $result.message = message;
+    }
+    return $result;
+  }
+  SetDriveLocalResponse._() : super();
+  factory SetDriveLocalResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetDriveLocalResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetDriveLocalResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'img_syncer'), createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'success')
+    ..aOS(2, _omitFieldNames ? '' : 'message')
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetDriveLocalResponse clone() => SetDriveLocalResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetDriveLocalResponse copyWith(void Function(SetDriveLocalResponse) updates) => super.copyWith((message) => updates(message as SetDriveLocalResponse)) as SetDriveLocalResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetDriveLocalResponse create() => SetDriveLocalResponse._();
+  SetDriveLocalResponse createEmptyInstance() => create();
+  static $pb.PbList<SetDriveLocalResponse> createRepeated() => $pb.PbList<SetDriveLocalResponse>();
+  @$core.pragma('dart2js:noInline')
+  static SetDriveLocalResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetDriveLocalResponse>(create);
+  static SetDriveLocalResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get success => $_getBF(0);
+  @$pb.TagNumber(1)
+  set success($core.bool v) { $_setBool(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasSuccess() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSuccess() => clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get message => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set message($core.String v) { $_setString(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasMessage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMessage() => clearField(2);
+}
+
 class PingRequest extends $pb.GeneratedMessage {
   factory PingRequest() => create();
   PingRequest._() : super();

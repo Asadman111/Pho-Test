@@ -61,6 +61,7 @@ class _ImportCatalogDialogState extends State<ImportCatalogDialog> {
   @override
   Widget build(BuildContext context) {
     final st = _status;
+    final thumbs = (st?['thumbs'] ?? 0) as int;
     final running = st?['running'] == true;
     final done = st?['done'] == true && !running;
     final colorScheme = Theme.of(context).colorScheme;
@@ -81,7 +82,8 @@ class _ImportCatalogDialogState extends State<ImportCatalogDialog> {
           if (st != null)
             Text('${l10n.importScanned}: ${st['scanned'] ?? 0}    '
                 '${l10n.importIndexed}: ${st['inserted'] ?? 0}    '
-                '${l10n.importFailedCount}: ${st['failed'] ?? 0}'),
+                '${l10n.importFailedCount}: ${st['failed'] ?? 0}'
+                '${thumbs > 0 ? '    ${l10n.importThumbs}: $thumbs' : ''}'),
           if (done) ...[
             const SizedBox(height: 4),
             Text(l10n.importDone, style: TextStyle(color: colorScheme.primary)),

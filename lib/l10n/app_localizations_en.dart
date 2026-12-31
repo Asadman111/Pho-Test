@@ -482,4 +482,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get importNotReady =>
       'Cloud storage not ready. Configure it under Cloud storage first.';
+
+  @override
+  String get importThumbs => 'Thumbnails';
 }

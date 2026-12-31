@@ -69,6 +69,10 @@ class ImgSyncerClient extends $grpc.Client {
       '/img_syncer.ImgSyncer/ListDriveNFSDir',
       ($0.ListDriveNFSDirRequest value) => value.writeToBuffer(),
       ($core.List<$core.int> value) => $0.ListDriveNFSDirResponse.fromBuffer(value));
+  static final _$setDriveLocal = $grpc.ClientMethod<$0.SetDriveLocalRequest, $0.SetDriveLocalResponse>(
+      '/img_syncer.ImgSyncer/SetDriveLocal',
+      ($0.SetDriveLocalRequest value) => value.writeToBuffer(),
+      ($core.List<$core.int> value) => $0.SetDriveLocalResponse.fromBuffer(value));
   static final _$ping = $grpc.ClientMethod<$0.PingRequest, $0.PingResponse>(
       '/img_syncer.ImgSyncer/Ping',
       ($0.PingRequest value) => value.writeToBuffer(),
@@ -126,6 +130,10 @@ class ImgSyncerClient extends $grpc.Client {
 
   $grpc.ResponseFuture<$0.ListDriveNFSDirResponse> listDriveNFSDir($0.ListDriveNFSDirRequest request, {$grpc.CallOptions? options}) {
     return $createUnaryCall(_$listDriveNFSDir, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SetDriveLocalResponse> setDriveLocal($0.SetDriveLocalRequest request, {$grpc.CallOptions? options}) {
+    return $createUnaryCall(_$setDriveLocal, request, options: options);
   }
 
   $grpc.ResponseFuture<$0.PingResponse> ping($0.PingRequest request, {$grpc.CallOptions? options}) {
@@ -222,6 +230,13 @@ abstract class ImgSyncerServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.ListDriveNFSDirRequest.fromBuffer(value),
         ($0.ListDriveNFSDirResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetDriveLocalRequest, $0.SetDriveLocalResponse>(
+        'SetDriveLocal',
+        setDriveLocal_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.SetDriveLocalRequest.fromBuffer(value),
+        ($0.SetDriveLocalResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.PingRequest, $0.PingResponse>(
         'Ping',
         ping_Pre,
@@ -275,6 +290,10 @@ abstract class ImgSyncerServiceBase extends $grpc.Service {
     return listDriveNFSDir(call, await request);
   }
 
+  $async.Future<$0.SetDriveLocalResponse> setDriveLocal_Pre($grpc.ServiceCall call, $async.Future<$0.SetDriveLocalRequest> request) async {
+    return setDriveLocal(call, await request);
+  }
+
   $async.Future<$0.PingResponse> ping_Pre($grpc.ServiceCall call, $async.Future<$0.PingRequest> request) async {
     return ping(call, await request);
   }
@@ -291,5 +310,6 @@ abstract class ImgSyncerServiceBase extends $grpc.Service {
   $async.Future<$0.ListDriveWebdavDirResponse> listDriveWebdavDir($grpc.ServiceCall call, $0.ListDriveWebdavDirRequest request);
   $async.Future<$0.SetDriveNFSResponse> setDriveNFS($grpc.ServiceCall call, $0.SetDriveNFSRequest request);
   $async.Future<$0.ListDriveNFSDirResponse> listDriveNFSDir($grpc.ServiceCall call, $0.ListDriveNFSDirRequest request);
+  $async.Future<$0.SetDriveLocalResponse> setDriveLocal($grpc.ServiceCall call, $0.SetDriveLocalRequest request);
   $async.Future<$0.PingResponse> ping($grpc.ServiceCall call, $0.PingRequest request);
 }

@@ -54,7 +54,7 @@ func TestCheckConnFreshWithinTTL(t *testing.T) {
 
 func TestCheckConnExpiredWithoutShareNameReturnsConfigError(t *testing.T) {
 	s := &Smb{
-		lastConnTimestamp: 0, // 过期，触发 reconnect
+		lastConnTimestamp: 0,  // 过期，触发 reconnect
 		shareName:         "", // 空 shareName → Connect 拒绝
 	}
 	err := s.checkConn()
@@ -68,10 +68,10 @@ func TestCheckConnExpiredWithoutShareNameReturnsConfigError(t *testing.T) {
 
 func TestCheckConnExpiredWithBadAddrReturnsDialError(t *testing.T) {
 	s := &Smb{
-		lastConnTimestamp: 0,                // 过期
-		shareName:         "anything",        // 非空，通过 shareName 检查
-		addr:              "127.0.0.1:1",     // 无可达服务
-		username:          "test",            // 非空，通过 Dial 内部检查
+		lastConnTimestamp: 0,             // 过期
+		shareName:         "anything",    // 非空，通过 shareName 检查
+		addr:              "127.0.0.1:1", // 无可达服务
+		username:          "test",        // 非空，通过 Dial 内部检查
 		password:          "test",
 	}
 	err := s.checkConn()
@@ -398,10 +398,10 @@ type fakeFileInfo struct {
 
 type fakeFileMode uint32
 
-func (m fakeFileMode) IsDir() bool     { return false }
-func (m fakeFileMode) IsRegular() bool { return false }
+func (m fakeFileMode) IsDir() bool       { return false }
+func (m fakeFileMode) IsRegular() bool   { return false }
 func (m fakeFileMode) Perm() fs.FileMode { return fs.FileMode(m) }
-func (m fakeFileMode) String() string  { return "" }
+func (m fakeFileMode) String() string    { return "" }
 func (m fakeFileMode) Type() fs.FileMode { return fs.FileMode(m) }
 
 func (f *fakeFileInfo) Name() string       { return f.name }

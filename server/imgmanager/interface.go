@@ -5,7 +5,12 @@ import (
 	"io"
 	"io/fs"
 	"time"
+
+	"github.com/fregie/img_syncer/server/util"
 )
+
+// ImageMetadata 已移至 server/util（供 catalog 复用），别名保持本包引用不变。
+type ImageMetadata = util.ImageMetadata
 
 type StorageDrive interface {
 	Upload(string, io.ReadCloser, int64, time.Time) error

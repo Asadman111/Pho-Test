@@ -991,6 +991,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cloud storage not ready. Configure it under Cloud storage first.'**
   String get importNotReady;
+
+  /// No description provided for @importThumbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnails'**
+  String get importThumbs;
 }
 
 class _AppLocalizationsDelegate

@@ -51,10 +51,10 @@ func TestWebdavConcurrentDownloadWithOffset(t *testing.T) {
 				results[idx] = result{idx: idx, err: err, elapsed: time.Since(t0)}
 				return
 			}
-				buf := make([]byte, segmentSize)
-				_, readErr := io.ReadFull(reader, buf)
-				reader.Close()
-				results[idx] = result{idx: idx, readData: buf, err: readErr, elapsed: time.Since(t0)}
+			buf := make([]byte, segmentSize)
+			_, readErr := io.ReadFull(reader, buf)
+			reader.Close()
+			results[idx] = result{idx: idx, readData: buf, err: readErr, elapsed: time.Since(t0)}
 		}(i)
 	}
 	wg.Wait()
@@ -103,15 +103,15 @@ func TestWebdavConcurrentDownloadNoDataRace(t *testing.T) {
 					t.Errorf("迭代 %d, goroutine %d: %v", iter, idx, err)
 					return
 				}
-					data := make([]byte, segmentSize)
-					_, readErr := io.ReadFull(reader, data)
-					reader.Close()
-					if readErr != nil {
-						t.Errorf("迭代 %d, goroutine %d: ReadFull: %v", iter, idx, readErr)
-						return
-					}
-					expected := sourceData[offset : offset+int64(segmentSize)]
-					if !bytes.Equal(data, expected) {
+				data := make([]byte, segmentSize)
+				_, readErr := io.ReadFull(reader, data)
+				reader.Close()
+				if readErr != nil {
+					t.Errorf("迭代 %d, goroutine %d: ReadFull: %v", iter, idx, readErr)
+					return
+				}
+				expected := sourceData[offset : offset+int64(segmentSize)]
+				if !bytes.Equal(data, expected) {
 					t.Errorf("迭代 %d, goroutine %d: 数据不匹配 (offset=%d)", iter, idx, offset)
 				}
 			}(i)

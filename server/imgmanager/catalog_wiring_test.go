@@ -2,6 +2,10 @@ package imgmanager
 
 import (
 	"bytes"
+	"crypto/sha1"
+	"encoding/hex"
+	"io"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -9,6 +13,46 @@ import (
 	"github.com/fregie/img_syncer/server/catalog"
 	"github.com/fregie/img_syncer/test/static"
 )
+
+// GetThumbnail 本地缓存优先：drive 是 UnimplementedDrive（远端必报错），
+// 仍能取到导入期生成的缩略图 = 本地优先生效；穿越路径必须被拒绝。
+func TestGetThumbnailPrefersLocalCache(t *testing.T) {
+	dir := t.TempDir()
+	im := NewImgManager(Option{WorkerNum: 1})
+	defer im.Close()
+	im.EnableCatalog(dir)
+	id := "local|X:\\lib|"
+	im.SetDriveID(id)
+
+	// 按与 SetDriveID 相同的指纹规则摆放假缩略图
+	sum := sha1.Sum([]byte(id))
+	thumbDir := filepath.Join(dir, "thumbs", hex.EncodeToString(sum[:])[:16])
+	if err := os.MkdirAll(filepath.Join(thumbDir, "2024"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(thumbDir, "2024", "a.jpg"),
+		[]byte("fake-thumb-bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	img, err := im.GetThumbnail("2024/a.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(img.Content)
+	img.Content.Close() // Windows 下不关句柄会锁住 TempDir 清理
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "fake-thumb-bytes" {
+		t.Fatalf("content=%q, want fake-thumb-bytes", data)
+	}
+
+	// 穿越路径不得从本地缓存目录外取文件（会落到远端路径→报错）
+	if _, err := im.GetThumbnail("../evil.jpg"); err == nil {
+		t.Fatal("traversal path should not be served from local thumb cache")
+	}
+}
 
 // 目录库接线：上传成功后本地目录库应写入对应行。
 func TestUploadWritesCatalogRow(t *testing.T) {

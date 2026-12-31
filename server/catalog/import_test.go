@@ -1,10 +1,17 @@
 package catalog
 
 import (
+	"bytes"
+	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"image/jpeg"
+
+	"github.com/fregie/img_syncer/test/static"
 )
 
 func TestInferDate(t *testing.T) {
@@ -73,7 +80,7 @@ func TestImportWalksTree(t *testing.T) {
 
 	c, _ := newTestCatalog(t)
 	imp := &Importer{}
-	if imp.Start(drive, c) {
+	if imp.Start(drive, c, "") {
 		t.Fatal("unexpected already-running")
 	}
 	st := waitImport(t, imp)
@@ -138,6 +145,123 @@ func TestImportWalksTree(t *testing.T) {
 	}
 }
 
+// EXIF 日期提取：fixture 内嵌 DateTimeOriginal=2022:11:08 12:34:36，
+// 必须压过文件 mtime（≈导入时间）——这正是用户报告的"以导入时间入库"问题。
+func TestImportExtractsExifDate(t *testing.T) {
+	drive := &fakeDrive{root: t.TempDir()}
+	p := filepath.Join("Sony Pictures", "pic.jpg")
+	full := drive.full(p)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, static.Pic1, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, _ := newTestCatalog(t)
+	imp := &Importer{}
+	imp.Start(drive, c, "")
+	st := waitImport(t, imp)
+	if st.LastErr != "" {
+		t.Fatalf("import error: %s", st.LastErr)
+	}
+
+	files, err := c.ListByDate(time.Time{}, 0, 10)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("files=%d err=%v", len(files), err)
+	}
+	want := time.Date(2022, 11, 8, 12, 34, 36, 0, time.Local)
+	if !files[0].Date.Equal(want) {
+		t.Fatalf("date=%v, want EXIF %v (mtime fallback would be ~now)", files[0].Date, want)
+	}
+}
+
+// 缩略图生成：800x600 源图应等比缩到 500x375 写入 thumbDir。
+func TestImportGeneratesThumbs(t *testing.T) {
+	drive := &fakeDrive{root: t.TempDir()}
+	srcImg := image.NewRGBA(image.Rect(0, 0, 800, 600))
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, srcImg, nil); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join("2024", "big.jpg")
+	full := drive.full(p)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	thumbDir := t.TempDir()
+	c, _ := newTestCatalog(t)
+	imp := &Importer{}
+	imp.Start(drive, c, thumbDir)
+	st := waitImport(t, imp)
+	if st.LastErr != "" {
+		t.Fatalf("import error: %s", st.LastErr)
+	}
+	if st.Thumbs != 1 {
+		t.Fatalf("thumbs=%d, want 1", st.Thumbs)
+	}
+
+	f, err := os.Open(filepath.Join(thumbDir, filepath.FromSlash(p)))
+	if err != nil {
+		t.Fatalf("thumb not generated: %v", err)
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	if b.Dx() != 500 || b.Dy() != 375 {
+		t.Fatalf("thumb size=%dx%d, want 500x375", b.Dx(), b.Dy())
+	}
+}
+
+// 重导入幂等：已有缩略图不重复生成（thumbs 计数为 0）。
+func TestImportSkipsExistingThumbs(t *testing.T) {
+	drive := &fakeDrive{root: t.TempDir()}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 10, 10)), nil); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join("a.jpg")
+	if err := os.WriteFile(drive.full(p), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	thumbDir := t.TempDir()
+
+	c, _ := newTestCatalog(t)
+	imp := &Importer{}
+	imp.Start(drive, c, thumbDir)
+	waitImport(t, imp)
+
+	imp2 := &Importer{}
+	imp2.Start(drive, c, thumbDir)
+	st := waitImport(t, imp2)
+	if st.Thumbs != 0 {
+		t.Fatalf("rerun thumbs=%d, want 0 (existing skipped)", st.Thumbs)
+	}
+}
+
+func TestRotatePixelsOrientation6(t *testing.T) {
+	// 用显式 RGBA 字面量而非 color.White：Go 1.26 起该常量是
+	// color.Gray16 类型，与 RGBA 像素直接比较永不相等。
+	white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	src := image.NewRGBA(image.Rect(0, 0, 2, 3)) // w=2 h=3
+	src.Set(1, 0, white)
+	// 顺时针 90°：src(x,y) → dst(h-1-y, x) = (2, 1)
+	dst := rotatePixels(src, 6)
+	if dst.Bounds().Dx() != 3 || dst.Bounds().Dy() != 2 {
+		t.Fatalf("dims=%v, want 3x2", dst.Bounds())
+	}
+	if got := dst.At(2, 1); got != white {
+		t.Fatalf("pixel at (2,1) = %v (%T), want white RGBA", got, got)
+	}
+}
+
 func TestImportRerunIsIdempotent(t *testing.T) {
 	drive := &fakeDrive{root: t.TempDir()}
 	mkFile(t, drive, filepath.Join("2007", "P1130001.JPG"), 10)
@@ -145,12 +269,12 @@ func TestImportRerunIsIdempotent(t *testing.T) {
 
 	c, _ := newTestCatalog(t)
 	imp := &Importer{}
-	imp.Start(drive, c)
+	imp.Start(drive, c, "")
 	waitImport(t, imp)
 
 	// 重跑（对账语义）：行数不变
 	imp2 := &Importer{}
-	imp2.Start(drive, c)
+	imp2.Start(drive, c, "")
 	st := waitImport(t, imp2)
 	if st.LastErr != "" {
 		t.Fatalf("rerun error: %s", st.LastErr)

@@ -102,9 +102,9 @@ func TestCheckConnFreshWithinTTL(t *testing.T) {
 
 func TestCheckConnExpiredWithNilCli(t *testing.T) {
 	d := &Nfs{
-		host:              "",     // empty causes DialMount to fail
+		host:              "", // empty causes DialMount to fail
 		target:            "share",
-		lastConnTimestamp: 0,      // expired
+		lastConnTimestamp: 0, // expired
 	}
 	err := d.checkConn()
 	if err == nil {

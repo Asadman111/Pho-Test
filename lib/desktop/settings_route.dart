@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/widgets/import_catalog_dialog.dart';
+import 'package:img_syncer/widgets/import_catalog_dialog.dart';
 
 class SettingRoute extends StatefulWidget {
   const SettingRoute({Key? key}) : super(key: key);

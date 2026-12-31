@@ -467,4 +467,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importNotReady => '云存储未就绪，请先在云存储设置中完成配置。';
+
+  @override
+  String get importThumbs => '已生成缩略图';
 }

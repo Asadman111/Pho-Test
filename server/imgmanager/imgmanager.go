@@ -1,7 +1,9 @@
 package imgmanager
 
 import (
+	"crypto/sha1"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pb "github.com/fregie/img_syncer/proto"
@@ -44,6 +47,10 @@ type ImgManager struct {
 
 	importMu sync.Mutex
 	importer *catalog.Importer // 首次 StartImport 时创建
+
+	// localThumbDir 导入缩略图缓存目录（catDir/thumbs/<指纹16位>/），
+	// SetDriveID 时计算。atomic.Pointer：配置路径写、GetThumbnail 高频读。
+	localThumbDir atomic.Pointer[string]
 }
 
 // StartImport 启动目录库导入扫描（异步，扫描远端整棵目录树）。
@@ -60,7 +67,11 @@ func (im *ImgManager) StartImport() (already bool, err error) {
 	}
 	imp := im.importer
 	im.importMu.Unlock()
-	return imp.Start(im.Drive(), c), nil
+	var thumbDir string
+	if p := im.localThumbDir.Load(); p != nil {
+		thumbDir = *p
+	}
+	return imp.Start(im.Drive(), c, thumbDir), nil
 }
 
 // ImportStatus 返回导入进度快照（HTTP 状态接口轮询用）。
@@ -179,6 +190,40 @@ func (im *ImgManager) noteUploaded(path, name string, date time.Time, size int64
 	}
 }
 
+// readLocalThumb 从本地缓存目录读取导入生成的缩略图。
+// 路径视为不可信输入：拒绝绝对路径与前导分隔符、.. 穿越。
+func (im *ImgManager) readLocalThumb(path string) (*Image, bool) {
+	dirP := im.localThumbDir.Load()
+	if dirP == nil {
+		return nil, false
+	}
+	cleaned := filepath.Clean(filepath.FromSlash(strings.TrimPrefix(path, "/")))
+	sep := string(filepath.Separator)
+	if filepath.IsAbs(cleaned) || strings.HasPrefix(cleaned, sep) ||
+		cleaned == ".." || strings.HasPrefix(cleaned, ".."+sep) {
+		return nil, false
+	}
+	full := filepath.Join(*dirP, cleaned)
+	if !strings.HasPrefix(full, *dirP+sep) {
+		return nil, false
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		return nil, false
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, false
+	}
+	return &Image{
+		Content:     f,
+		Path:        path,
+		Size:        fi.Size(),
+		ContentType: mime.TypeByExtension(strings.TrimSuffix(filepath.Ext(path), ".aes")),
+	}, true
+}
+
 // noteDeleted 删除成功后同步移除目录行。
 func (im *ImgManager) noteDeleted(path string) {
 	c := im.ensureCatalog()
@@ -252,6 +297,12 @@ func (im *ImgManager) SetDriveID(id string) {
 	if im.catDir == "" {
 		return
 	}
+	// 缩略图缓存目录：按 drive 指纹隔离子目录，避免不同根的相对路径
+	// 相撞。在"同指纹早退"之前计算，保证每次启动（id 文件命中早退）
+	// 后缩略图目录依然可用。
+	sum := sha1.Sum([]byte(id))
+	dir := filepath.Join(im.catDir, "thumbs", hex.EncodeToString(sum[:])[:16])
+	im.localThumbDir.Store(&dir)
 	idPath := filepath.Join(im.catDir, driveIDFile)
 	if old, err := os.ReadFile(idPath); err == nil && string(old) == id {
 		return
@@ -630,6 +681,10 @@ func (im *ImgManager) GetOffset(path string, offset int64, opts ...OptionFunc) (
 }
 
 func (im *ImgManager) GetThumbnail(path string, opts ...OptionFunc) (*Image, error) {
+	// 本地导入缩略图缓存优先（导入期生成，不经远端 .thumbnail）
+	if img, ok := im.readLocalThumb(path); ok {
+		return img, nil
+	}
 	var options Options
 	for _, opt := range opts {
 		opt(&options)

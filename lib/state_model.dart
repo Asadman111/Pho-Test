@@ -22,12 +22,13 @@ SettingModel settingModel = SettingModel();
 AssetModel assetModel = AssetModel();
 StateModel stateModel = StateModel();
 
-enum Drive { smb, webDav, nfs }
+enum Drive { smb, webDav, nfs, local }
 
 Map<Drive, String> driveName = {
   Drive.smb: 'SMB',
   Drive.webDav: 'WebDAV',
   Drive.nfs: 'NFS',
+  Drive.local: 'Local',
 };
 
 enum EncryptionType { none, aesCfb, aesGcm }
@@ -608,8 +609,7 @@ Future<void> sendFilterNotUploadedRequests(
   await requests.close();
 }
 
-Future<void> receiveResponses(
-    Stream<FilterNotUploadedResponse> responses,
+Future<void> receiveResponses(Stream<FilterNotUploadedResponse> responses,
     {List<String>? accumulatedIDs}) async {
   await for (var response in responses) {
     if (!response.success) {
@@ -622,7 +622,8 @@ Future<void> receiveResponses(
       accumulatedIDs.addAll(response.uploadedIDs);
     } else {
       // W7-T2: Set 去重
-      final merged = {...stateModel.syncedIDs, ...response.uploadedIDs}.toList();
+      final merged =
+          {...stateModel.syncedIDs, ...response.uploadedIDs}.toList();
       stateModel.setSyncedPhotos(merged);
     }
     // 使用新字段名，兼容旧字段名

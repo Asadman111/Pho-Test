@@ -149,5 +149,6 @@
   "importIndexed": "Indexed",
   "importFailedCount": "Failed",
   "importDone": "Import complete",
-  "importNotReady": "Cloud storage not ready. Configure it under Cloud storage first."
+  "importNotReady": "Cloud storage not ready. Configure it under Cloud storage first.",
+  "importThumbs": "Thumbnails"
 }

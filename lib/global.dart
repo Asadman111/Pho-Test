@@ -251,6 +251,21 @@ Future<void> initDrive() async {
         }
       }
       break;
+    case Drive.local:
+      final localRoot = prefs.getString('local_root');
+      if (localRoot != null) {
+        final rsp = await storage.cli
+            .setDriveLocal(SetDriveLocalRequest(root: localRoot));
+        if (rsp.success) {
+          logger.addLog("set drive local success");
+          settingModel.setRemoteStorageSetted(true);
+          eventBus.fire(RemoteRefreshEvent(refreshUnSync: false));
+        } else {
+          settingModel.setRemoteStorageSetted(false);
+          assetModel.remoteLastError = rsp.message;
+        }
+      }
+      break;
   }
 }
 

@@ -36,6 +36,7 @@ class Asset extends ImageProvider<Asset> {
   bool _isDataValid = true;
   Duration? _cachedDuration;
   bool _durationLoading = false;
+
   /// 原图加载进度 (0.0~1.0), -1 表示未在加载/已完成
   final ValueNotifier<double> imageLoadProgress = ValueNotifier<double>(-1);
 
@@ -275,6 +276,10 @@ class Asset extends ImageProvider<Asset> {
     } catch (e) {
       logger.addLog(e.toString());
     }
+    // 视频缩略图 v1 不做取帧生成：灰底占位而非"损坏"图，避免满屏错误图标
+    if (_thumbnailLoadFailed && hasRemote && remote!.isVideo()) {
+      return Image.asset("assets/images/gray.jpg").image;
+    }
     return Image.asset(_thumbnailLoadFailed
             ? "assets/images/broken.png"
             : "assets/images/gray.jpg")
@@ -339,7 +344,8 @@ class Asset extends ImageProvider<Asset> {
     }
     _dataAsyncCompleter = Completer<Uint8List>();
     // 非下载场景通过 imageLoadProgress 轻量通知进度，不触发 notifyListeners
-    final bool useLightProgress = !reportProgress && hasRemote && !remote!.isVideo();
+    final bool useLightProgress =
+        !reportProgress && hasRemote && !remote!.isVideo();
     if (useLightProgress) {
       imageLoadProgress.value = 0;
     }
