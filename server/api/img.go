@@ -66,10 +66,16 @@ func (a *api) ListByDate(ctx context.Context, req *pb.ListByDateRequest) (rsp *p
 			offset--
 			return true
 		}
+		// date：unix 秒；零值（扫描路径未知日期）传 0，Dart 端回退路径解析
+		var dateUnix int64
+		if !info.Date.IsZero() {
+			dateUnix = info.Date.Unix()
+		}
 		rsp.Infos = append(rsp.Infos, &pb.FileInfo{
 			Path:        info.Path,
 			Size:        info.Size,
 			IsLivePhoto: info.IsLivePhoto,
+			Date:        dateUnix,
 		})
 		needReturn--
 		return needReturn > 0

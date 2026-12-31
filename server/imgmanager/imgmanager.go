@@ -897,6 +897,9 @@ type ImgInfo struct {
 	Path        string
 	Size        int64
 	IsLivePhoto bool
+	// Date 拍摄时间：目录库路径来自 DB 行（EXIF/导入推断，精确到秒）；
+	// 扫描路径回退只有天粒度（目录名日期）。零值 = 未知。
+	Date time.Time
 }
 
 func (im *ImgManager) RangeByDate(date time.Time, f func(info ImgInfo) bool) error {
@@ -1012,6 +1015,7 @@ func (im *ImgManager) RangeByDate(date time.Time, f func(info ImgInfo) bool) err
 								Path:        filepath.Join(dirInfo.dir, info.Name(), info2.Name()),
 								Size:        info2.Size(),
 								IsLivePhoto: true,
+								Date:        dirInfo.date,
 							})
 						}
 						return true
@@ -1023,6 +1027,7 @@ func (im *ImgManager) RangeByDate(date time.Time, f func(info ImgInfo) bool) err
 				Path:        filepath.Join(dirInfo.dir, info.Name()),
 				Size:        info.Size(),
 				IsLivePhoto: false,
+				Date:        dirInfo.date,
 			})
 			return goOn
 		})
@@ -1055,7 +1060,7 @@ func (im *ImgManager) rangeByCatalog(date time.Time, f func(ImgInfo) bool) bool 
 			return offset == 0 // 首页失败→回退扫描；中途失败→保留已吐出的部分
 		}
 		for _, fi := range files {
-			if !f(ImgInfo{Path: fi.Path, Size: fi.Size, IsLivePhoto: fi.IsLivePhoto}) {
+			if !f(ImgInfo{Path: fi.Path, Size: fi.Size, IsLivePhoto: fi.IsLivePhoto, Date: fi.Date}) {
 				return true
 			}
 		}

@@ -48,6 +48,8 @@ message FileInfo {
   string path = 1;
   int64 size = 2;
   bool isLivePhoto = 3;
+  int64 date = 4; // 拍摄时间 unix 秒（0 = 未知）。目录库/EXIF 的权威日期，
+                  // Dart 端不再靠路径正则猜测。
 }
 
 message ListByDateRequest {

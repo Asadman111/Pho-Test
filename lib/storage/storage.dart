@@ -385,6 +385,9 @@ class RemoteStorage implements RemoteStorageClient {
             e.path.replaceAll('\\', '/'),
             size: e.size.toInt(),
             isLivePhoto: e.isLivePhoto,
+            date: e.date.toInt() != 0
+                ? DateTime.fromMillisecondsSinceEpoch(e.date.toInt() * 1000)
+                : null,
             httpClient: httpClient,
           ),
         )
@@ -411,6 +414,10 @@ class RemoteImage {
   Uint8List? thumbnailData;
   bool isLivePhoto = false;
 
+  /// 拍摄时间：目录库/EXIF 的权威日期，经 gRPC FileInfo.date 下发。
+  /// null = 未知（旧数据 date=0），调用方回退路径正则解析。
+  DateTime? date;
+
   /// 共享 HTTP 客户端，复用连接减少 TCP 握手开销
   late http.Client httpClient;
 
@@ -421,6 +428,7 @@ class RemoteImage {
     this.thumbnailData,
     this.size,
     this.isLivePhoto = false,
+    this.date,
     required this.httpClient,
   });
 

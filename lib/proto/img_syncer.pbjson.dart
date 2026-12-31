@@ -61,13 +61,14 @@ const FileInfo$json = {
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
     {'1': 'size', '3': 2, '4': 1, '5': 3, '10': 'size'},
     {'1': 'isLivePhoto', '3': 3, '4': 1, '5': 8, '10': 'isLivePhoto'},
+    {'1': 'date', '3': 4, '4': 1, '5': 3, '10': 'date'},
   ],
 };
 
 /// Descriptor for `FileInfo`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List fileInfoDescriptor = $convert.base64Decode(
     'CghGaWxlSW5mbxISCgRwYXRoGAEgASgJUgRwYXRoEhIKBHNpemUYAiABKANSBHNpemUSIAoLaX'
-    'NMaXZlUGhvdG8YAyABKAhSC2lzTGl2ZVBob3Rv');
+    'NMaXZlUGhvdG8YAyABKAhSC2lzTGl2ZVBob3RvEhIKBGRhdGUYBCABKANSBGRhdGU=');
 
 @$core.Deprecated('Use listByDateRequestDescriptor instead')
 const ListByDateRequest$json = {

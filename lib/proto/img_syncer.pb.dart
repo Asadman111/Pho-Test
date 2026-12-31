@@ -137,6 +137,7 @@ class FileInfo extends $pb.GeneratedMessage {
     $core.String? path,
     $fixnum.Int64? size,
     $core.bool? isLivePhoto,
+    $fixnum.Int64? date,
   }) {
     final $result = create();
     if (path != null) {
@@ -148,6 +149,9 @@ class FileInfo extends $pb.GeneratedMessage {
     if (isLivePhoto != null) {
       $result.isLivePhoto = isLivePhoto;
     }
+    if (date != null) {
+      $result.date = date;
+    }
     return $result;
   }
   FileInfo._() : super();
@@ -158,6 +162,7 @@ class FileInfo extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'path')
     ..aInt64(2, _omitFieldNames ? '' : 'size')
     ..aOB(3, _omitFieldNames ? '' : 'isLivePhoto', protoName: 'isLivePhoto')
+    ..aInt64(4, _omitFieldNames ? '' : 'date')
     ..hasRequiredFields = false
   ;
 
@@ -208,6 +213,15 @@ class FileInfo extends $pb.GeneratedMessage {
   $core.bool hasIsLivePhoto() => $_has(2);
   @$pb.TagNumber(3)
   void clearIsLivePhoto() => clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get date => $_getI64(3);
+  @$pb.TagNumber(4)
+  set date($fixnum.Int64 v) { $_setInt64(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasDate() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDate() => clearField(4);
 }
 
 class ListByDateRequest extends $pb.GeneratedMessage {

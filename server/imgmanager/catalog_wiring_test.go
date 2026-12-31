@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	pb "github.com/fregie/img_syncer/proto"
 	"github.com/fregie/img_syncer/server/catalog"
 	"github.com/fregie/img_syncer/test/static"
 )
@@ -168,15 +169,49 @@ func TestRangeByDateUsesCatalogAfterImport(t *testing.T) {
 	delete(md.files, key) // 扫描路径将一无所获
 
 	n := 0
+	var gotDate time.Time
 	im.RangeByDate(time.Time{}, func(info ImgInfo) bool {
 		if info.Path != key {
 			t.Errorf("path=%q, want %q", info.Path, key)
 		}
+		gotDate = info.Date
 		n++
 		return true
 	})
 	if n != 1 {
 		t.Fatalf("DB path returned %d entries, want 1", n)
+	}
+	// DB 读路径必须携带目录库里的权威日期（EXIF/导入推断，精确到秒）
+	if want := time.Date(2023, 1, 1, 10, 0, 0, 0, time.Local); !gotDate.Equal(want) {
+		t.Fatalf("DB path date=%v, want %v", gotDate, want)
+	}
+}
+
+// 扫描路径（未导入目录库）：ImgInfo.Date 回退为目录名日期（天粒度）。
+func TestRangeByDateScanPathCarriesDate(t *testing.T) {
+	im := NewImgManager(Option{WorkerNum: 1})
+	defer im.Close()
+	im.SetDirectoryType(pb.DirectoryType_DIRECTORY_TYPE_02)
+
+	md := newMockDrive()
+	md.rangeFiles["."] = []mockDirEntry{
+		{name: "20230115", size: 0, isDir: true},
+	}
+	md.rangeFiles["20230115"] = []mockDirEntry{
+		{name: "photo.jpg", size: 10, isDir: false},
+	}
+	im.dri = md
+
+	var got time.Time
+	// 注意：扫描路径的目录过滤用原始 date 参数（既有行为，零值会排除
+	// 全部目录），故传显式日期；DB 路径无此问题（内部归一化零值→now）。
+	im.RangeByDate(time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), func(info ImgInfo) bool {
+		got = info.Date
+		return false
+	})
+	// 目录名解析用 time.Parse（UTC），断言同口径
+	if want := time.Date(2023, 1, 15, 0, 0, 0, 0, time.UTC); !got.Equal(want) {
+		t.Fatalf("scan path date=%v, want %v", got, want)
 	}
 }
 

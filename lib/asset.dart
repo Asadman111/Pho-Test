@@ -163,6 +163,12 @@ class Asset extends ImageProvider<Asset> {
       return local!.createDateTime;
     }
     if (hasRemote) {
+      // 目录库权威日期（EXIF/导入推断，经 FileInfo.date 下发）。
+      // 旧版只靠路径正则，非 Pho 目录结构的照片全部落到
+      // DateTime.now() 兜底——所有照片挤进"今天"（单日暴拍假象）。
+      if (remote!.date != null) {
+        return remote!.date!;
+      }
       final filePath = remote!.path;
       var format1 = RegExp(r'^(\d{4})/(\d{2})/(\d{2})/');
       var format2 = RegExp(r'^(\d{4})(\d{2})(\d{2})/');
