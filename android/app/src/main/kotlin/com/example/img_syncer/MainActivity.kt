@@ -25,7 +25,8 @@ class MainActivity : FlutterActivity() {
         call,
         result ->
       if (call.method == "RunGrpcServer") {
-        val re =  Run.runGrpcServer()
+        val catalogDir = call.arguments as? String ?: ""
+        val re =  Run.runGrpcServer(catalogDir)
         result.success(re)
       } else if (call.method == "scanFile") {
         scanFile(call.argument("path"), call.argument("volumeName"), call.argument("relativePath"), call.argument("mimeType"))

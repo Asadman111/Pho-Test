@@ -13,7 +13,13 @@ static void server_run_handler(FlMethodChannel* channel,
                                         gpointer user_data) {
   g_autoptr(FlMethodResponse) response = nullptr;
   if (strcmp(fl_method_call_get_name(method_call), "RunGrpcServer") == 0) {
-    RunGrpcServer_return re = RunGrpcServer();
+    // Dart 传入目录库本地缓存目录（string；缺省/空 = 不启用目录库）
+    const char* catalog_dir = "";
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_STRING) {
+      catalog_dir = fl_value_get_string(args);
+    }
+    RunGrpcServer_return re = RunGrpcServer((char*)catalog_dir);
     gchar* str = (gchar*)malloc(42);
     sprintf(str, "%lld,%lld", (long long)re.r0, (long long)re.r1);
     g_autoptr(FlValue) result = fl_value_new_string(str);

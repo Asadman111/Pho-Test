@@ -46,7 +46,15 @@ bool FlutterWindow::OnCreate() {
          std::unique_ptr<flutter::MethodResult<>> result) {
 
       if (call.method_name() == "RunGrpcServer") {
-        RunGrpcServer_return re = RunGrpcServer();
+        // Dart passes the catalog local cache dir (String);
+        // arguments() == nullptr means "catalog disabled".
+        std::string catalogDir;
+        const auto* args = call.arguments();
+        if (args != nullptr && std::holds_alternative<std::string>(*args)) {
+          catalogDir = std::get<std::string>(*args);
+        }
+        // cgo export takes char* (non-const); Go only reads it, cast is safe.
+        RunGrpcServer_return re = RunGrpcServer((char*)catalogDir.c_str());
         std::string str_num1 = std::to_string(re.r0);
         std::string str_num2 = std::to_string(re.r1);
         std::string ports = str_num1 + "," + str_num2;

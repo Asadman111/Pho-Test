@@ -18,14 +18,17 @@ import (
 )
 
 var (
-	imgManager  *imgmanager.ImgManager
-	grpcServer  *grpc.Server
-	grpcLis     net.Listener
-	httpLis     net.Listener
+	imgManager *imgmanager.ImgManager
+	grpcServer *grpc.Server
+	grpcLis    net.Listener
+	httpLis    net.Listener
 )
 
-func RunGrpcServer() (string, error) {
+// RunGrpcServer 启动 gRPC/HTTP 服务。catalogDir 为目录库本地缓存
+// 目录（Dart 侧传入 app support 目录）；为空则不启用目录库。
+func RunGrpcServer(catalogDir string) (string, error) {
 	imgManager = imgmanager.NewImgManager(imgmanager.Option{})
+	imgManager.EnableCatalog(catalogDir)
 	var err error
 	var grpcPort, httpPort int
 	for start := 10000; start < 20000; start++ {

@@ -9,8 +9,10 @@ import (
 )
 
 //export RunGrpcServer
-func RunGrpcServer() (int, int) {
-	ports, err := run.RunGrpcServer()
+func RunGrpcServer(cCatalogDir *C.char) (int, int) {
+	// catalogDir：目录库本地缓存目录（Dart 经 MethodChannel 传入）。
+	// C.GoString(nil) 返回空串，EnableCatalog("") 即不启用目录库。
+	ports, err := run.RunGrpcServer(C.GoString(cCatalogDir))
 	if err != nil {
 		return -1, -1
 	}

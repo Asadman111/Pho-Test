@@ -50,3 +50,4 @@ ios/Frameworks/RUN.xcframework
 android/app/libs/server.aarserver/server
 test/results/
 *.aar
+windows/lib/

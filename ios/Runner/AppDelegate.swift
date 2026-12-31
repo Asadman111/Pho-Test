@@ -16,7 +16,8 @@ import UserNotifications
     )
     runServerChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
       var error: NSError? = nil
-      let ports = RunRunGrpcServer(&error)
+      let catalogDir = (call.arguments as? String) ?? ""
+      let ports = RunRunGrpcServer(catalogDir, &error)
       result(ports)
     }
 
