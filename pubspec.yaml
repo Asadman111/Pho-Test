@@ -77,6 +77,9 @@ dependency_overrides:
   win32_registry: 1.1.1
   archive: ^3.6.1
   flutter_image_compress_common: 1.0.6
+  # image 4.15+ 需要 archive 4.x，与上面钉住的 archive 3.6.1 冲突；
+  # 4.8.0 是原 pubspec.lock 锁定、验证过的版本。
+  image: 4.8.0
 
 
 dev_dependencies:
