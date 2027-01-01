@@ -485,4 +485,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importThumbs => 'Thumbnails';
+
+  @override
+  String get thumbsExport => 'Export thumbnails';
+
+  @override
+  String get thumbsExportDesc =>
+      'Pack the thumbnail cache of this device into a zip for transferring to other devices.';
+
+  @override
+  String get thumbsExportDone => 'Thumbnails exported';
+
+  @override
+  String get thumbsImport => 'Import thumbnails';
+
+  @override
+  String get thumbsImportDesc =>
+      'Unpack a thumbnail zip into this device cache (cross-device migration).';
+
+  @override
+  String get thumbsImportDone => 'Thumbnails imported';
 }

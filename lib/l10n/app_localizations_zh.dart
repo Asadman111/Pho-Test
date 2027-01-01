@@ -470,4 +470,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get importThumbs => '已生成缩略图';
+
+  @override
+  String get thumbsExport => '导出缩略图';
+
+  @override
+  String get thumbsExportDesc => '将本机缩略图缓存打包为 zip，供其他设备导入迁移。';
+
+  @override
+  String get thumbsExportDone => '缩略图导出完成';
+
+  @override
+  String get thumbsImport => '导入缩略图';
+
+  @override
+  String get thumbsImportDesc => '从 zip 包解包缩略图到本机缓存（跨设备迁移）。';
+
+  @override
+  String get thumbsImportDone => '缩略图导入完成';
 }

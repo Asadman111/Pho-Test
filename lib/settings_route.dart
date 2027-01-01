@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:extended_image/extended_image.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:img_syncer/background_sync_route.dart';
 import 'package:img_syncer/cache/thumb_cache.dart';
@@ -8,6 +9,7 @@ import 'package:img_syncer/choose_album_route.dart';
 import 'package:img_syncer/design_tokens.dart';
 import 'package:img_syncer/setting_storage_route.dart';
 import 'package:img_syncer/global.dart';
+import 'package:img_syncer/storage/storage.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// 简化版设置页：选择相册、云存储、后台同步、清除缓存、关于。
@@ -59,6 +61,15 @@ class SettingsRouteState extends State<SettingsRoute> {
                   builder: (context) => const BackgroundSyncSettingRoute(),
                 ),
               ),
+            ),
+          // 缩略图跨设备迁移：旧设备导出 zip，本机导入后无需逐张
+          // 走网络在线生成（全库缩略图在线生成不现实）。
+          if (Platform.isAndroid)
+            tile(
+              Icons.unarchive_outlined,
+              l10n.thumbsImport,
+              l10n.thumbsImportDesc,
+              onTap: () => importThumbsZip(context),
             ),
           const Divider(),
           tile(
@@ -204,5 +215,21 @@ class AboutRoute extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// 导入缩略图 zip（设置页入口）：选文件后流式上传，Snackbar 提示
+/// 服务端写入条目数。
+Future<void> importThumbsZip(BuildContext context) async {
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['zip'],
+  );
+  if (result == null || result.files.isEmpty) return;
+  try {
+    final n = await storage.importThumbs(result.files.first.path!);
+    SnackBarManager.showSnackBar('${l10n.thumbsImportDone}: $n');
+  } catch (e) {
+    SnackBarManager.showSnackBar('${l10n.thumbsImport}: $e');
   }
 }

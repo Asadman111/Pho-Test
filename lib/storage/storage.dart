@@ -95,6 +95,48 @@ class RemoteStorage implements RemoteStorageClient {
     }
   }
 
+  /// 导出本机缩略图缓存为 zip 写入 [destPath]（流式写盘，不全量进
+  /// 内存）。返回字节数。跨设备迁移用：旧设备导出、新设备导入，
+  /// 避免新设备对全库缩略图逐张走网络在线生成。
+  Future<int> exportThumbs(String destPath) async {
+    await checkServer();
+    final request =
+        http.Request('GET', Uri.parse('$httpBaseUrl/thumbs/export'));
+    final response = await httpClient.send(request);
+    if (response.statusCode != 200) {
+      final msg = await response.stream.bytesToString();
+      throw Exception(
+        'export thumbs failed: [${response.statusCode}] $msg',
+      );
+    }
+    final sink = File(destPath).openWrite();
+    var bytes = 0;
+    await for (final chunk in response.stream) {
+      bytes += chunk.length;
+      sink.add(chunk);
+    }
+    await sink.close();
+    return bytes;
+  }
+
+  /// 导入缩略图 zip（流式上传），返回服务端写入的条目数。
+  Future<int> importThumbs(String zipPath) async {
+    await checkServer();
+    final file = File(zipPath);
+    final request = http.StreamedRequest(
+      'POST',
+      Uri.parse('$httpBaseUrl/thumbs/import'),
+    );
+    request.contentLength = await file.length();
+    file.openRead().listen(request.sink.add, onDone: request.sink.close);
+    final response = await request.send();
+    final body = await response.stream.bytesToString();
+    if (response.statusCode != 200) {
+      throw Exception('import thumbs failed: [${response.statusCode}] $body');
+    }
+    return jsonDecode(body)['imported'] as int? ?? 0;
+  }
+
   Future<void> uploadXFile(XFile file) async {
     await checkServer();
     final name = basename(file.path);

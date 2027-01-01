@@ -150,5 +150,11 @@
   "importFailedCount": "Failed",
   "importDone": "Import complete",
   "importNotReady": "Cloud storage not ready. Configure it under Cloud storage first.",
-  "importThumbs": "Thumbnails"
+  "importThumbs": "Thumbnails",
+  "thumbsExport": "Export thumbnails",
+  "thumbsExportDesc": "Pack the thumbnail cache of this device into a zip for transferring to other devices.",
+  "thumbsExportDone": "Thumbnails exported",
+  "thumbsImport": "Import thumbnails",
+  "thumbsImportDesc": "Unpack a thumbnail zip into this device cache (cross-device migration).",
+  "thumbsImportDone": "Thumbnails imported"
 }

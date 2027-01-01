@@ -150,5 +150,11 @@
   "importFailedCount": "失败",
   "importDone": "导入完成",
   "importNotReady": "云存储未就绪，请先在云存储设置中完成配置。",
-  "importThumbs": "已生成缩略图"
+  "importThumbs": "已生成缩略图",
+  "thumbsExport": "导出缩略图",
+  "thumbsExportDesc": "将本机缩略图缓存打包为 zip，供其他设备导入迁移。",
+  "thumbsExportDone": "缩略图导出完成",
+  "thumbsImport": "导入缩略图",
+  "thumbsImportDesc": "从 zip 包解包缩略图到本机缓存（跨设备迁移）。",
+  "thumbsImportDone": "缩略图导入完成"
 }

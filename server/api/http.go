@@ -50,11 +50,16 @@ func (a *api) httpHandler(w http.ResponseWriter, r *http.Request) {
 		case "/catalog-status":
 			a.httpCatalogStatus(w, r)
 			return
+		case "/thumbs/export":
+			a.httpThumbsExport(w, r)
+			return
 		}
 		a.httpDownload(w, r)
 	case http.MethodPost:
 		if r.URL.Path == "/import" {
 			a.httpImport(w, r)
+		} else if r.URL.Path == "/thumbs/import" {
+			a.httpThumbsImport(w, r)
 		} else if strings.HasPrefix(r.URL.Path, "/thumbnail/") {
 			a.httpUploadThumbnail(w, r)
 		} else if strings.HasPrefix(r.URL.Path, "/live/") {

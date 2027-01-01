@@ -1,7 +1,9 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'package:img_syncer/global.dart';
 import 'package:img_syncer/setting_storage_route.dart';
+import 'package:img_syncer/storage/storage.dart';
 import 'package:img_syncer/widgets/import_catalog_dialog.dart';
 import 'package:img_syncer/widgets/import_catalog_dialog.dart';
 
@@ -64,6 +66,17 @@ class _SettingRouteState extends State<SettingRoute> {
                           )),
                   onTap: () => showImportCatalogDialog(context),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.archive_outlined),
+                  title: Text(l10n.thumbsExport,
+                      style: Theme.of(context).textTheme.titleLarge),
+                  subtitle: Text(l10n.thumbsExportDesc,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          )),
+                  onTap: () => exportThumbsZip(context),
+                ),
 
                 // const Divider(height: 10),
                 // ListTile(
@@ -85,5 +98,25 @@ class _SettingRouteState extends State<SettingRoute> {
         ),
       ],
     );
+  }
+}
+
+/// 导出本机缩略图缓存为 zip（设置页入口）：选保存位置后流式写盘，
+/// 完成/失败都走 Snackbar。跨设备迁移：导出包拷到新设备导入即可，
+/// 不必等新设备逐张走网络在线生成缩略图。
+Future<void> exportThumbsZip(BuildContext context) async {
+  final dest = await FilePicker.platform.saveFile(
+    dialogTitle: l10n.thumbsExport,
+    fileName: 'pho-thumbs.zip',
+  );
+  if (dest == null) return;
+  try {
+    final bytes = await storage.exportThumbs(dest);
+    SnackBarManager.showSnackBar(
+      '${l10n.thumbsExportDone} '
+      '(${(bytes / 1024 / 1024).toStringAsFixed(1)} MB)',
+    );
+  } catch (e) {
+    SnackBarManager.showSnackBar('${l10n.thumbsExport}: $e');
   }
 }

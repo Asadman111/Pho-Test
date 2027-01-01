@@ -997,6 +997,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thumbnails'**
   String get importThumbs;
+
+  /// No description provided for @thumbsExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export thumbnails'**
+  String get thumbsExport;
+
+  /// No description provided for @thumbsExportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pack the thumbnail cache of this device into a zip for transferring to other devices.'**
+  String get thumbsExportDesc;
+
+  /// No description provided for @thumbsExportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnails exported'**
+  String get thumbsExportDone;
+
+  /// No description provided for @thumbsImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import thumbnails'**
+  String get thumbsImport;
+
+  /// No description provided for @thumbsImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpack a thumbnail zip into this device cache (cross-device migration).'**
+  String get thumbsImportDesc;
+
+  /// No description provided for @thumbsImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnails imported'**
+  String get thumbsImportDone;
 }
 
 class _AppLocalizationsDelegate
