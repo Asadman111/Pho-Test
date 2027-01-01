@@ -912,14 +912,6 @@ class GalleryBodyState extends State<GalleryBody>
     final imgWidth = totalwidth / columCount;
     final imgHeight = imgWidth;
 
-    // 视口窗口必须实时读滚动位置：scrollOffset 字段带 150ms 防抖，
-    // 桌面版拖动原生 Scrollbar 时 position 立即更新，用旧值会把窗口
-    // 画在过期位置（拖到 2021 画着 2019 的视口），防抖到达时猛跳
-    // 一次，表现为滚动条拖动乱跳。防抖 setState 仍保留作重建触发器。
-    final scrollOffset = _scrollController.hasClients
-        ? _scrollController.position.pixels
-        : this.scrollOffset;
-
     var currentChildren = <Widget>[];
     DateTime? currentDateTime;
     DateTime? preDateTime;
