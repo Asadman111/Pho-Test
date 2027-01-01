@@ -48,7 +48,10 @@ dependencies:
   event_bus: ^2.0.0
   exif: ^3.1.4
   adaptive_theme: ^3.2.0
-  dynamic_color: ^1.6.7
+  # 1.9.0 的 android 构建脚本只应用 com.android.library 却使用
+  # kotlin { compilerOptions } 块（依赖 AGP 8.13+ 的内建 Kotlin），
+  # 与本项目 AGP 8.11.1 不兼容，钉住 1.9.0 以下
+  dynamic_color: ">=1.6.7 <1.9.0"
   synchronized: ^3.0.1
   rxdart: ^0.27.7
   image: ^4.0.17
@@ -80,6 +83,10 @@ dependency_overrides:
   # image 4.15+ 需要 archive 4.x，与上面钉住的 archive 3.6.1 冲突；
   # 4.8.0 是原 pubspec.lock 锁定、验证过的版本。
   image: 4.8.0
+  # path_provider_android 2.3.x 引入 jni 原生模块（:jni 按全 ABI 跑
+  # CMake，撞上本机 NDK 28.2 损坏的 x86_64 sysroot）；2.2.x 无原生
+  # 构建，对 app 的 API 完全一致。
+  path_provider_android: ">=2.2.0 <2.3.0"
 
 
 dev_dependencies:

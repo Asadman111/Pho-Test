@@ -53,6 +53,13 @@ android {
         versionCode = flutterVersionCode.toInt()
         versionName = flutterVersionName
         multiDexEnabled = true
+        // Flutter 会注册一个空 CMake 工程" trick" AGP 下载 NDK（剥离
+        // .so 符号用），AGP 对每个 ABI 都跑 configure——本机 NDK 28.2
+        // 的 x86_64 sysroot 损坏，且 server.aar 仅含 arm64，故限定
+        // arm64-v8a。若日后重装 NDK 并重建全 ABI AAR，可移除此块。
+        ndk {
+            abiFilters += setOf("arm64-v8a")
+        }
     }
 
     signingConfigs {
