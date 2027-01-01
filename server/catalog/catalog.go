@@ -290,7 +290,14 @@ func Pull(d Drive, localPath string) error {
 		return err // 网络/协议错误：本次跳过，下次再试
 	}
 	if !found {
-		return nil // 云端还没有 catalog.db：正常，等待首次 Push
+		// 云端副本缺失（被误删/移动）：本地库有效且已有数据行时标
+		// dirty，强制重推恢复云端。否则上次成功推送后 dirty 已清，
+		// 库副本永远不会再推、其他设备永远拉不到——死锁。
+		// 本地无数据（全新安装）不标，避免空库推上云端。
+		if catalogHasData(localPath) {
+			os.WriteFile(localPath+dirtySuffix, []byte("1"), 0o600) //nolint:errcheck
+		}
+		return nil // 云端还没有 catalog.db 且本地无数据：正常，等待首次 Push
 	}
 	if mtimeStr, sizeStr, ok := readSidecar(localPath); ok && mtimeStr == fmt.Sprint(mtime.Unix()) && sizeStr == fmt.Sprint(size) {
 		return nil // 云端没变
@@ -374,6 +381,24 @@ func validDB(p string) bool {
 	var res string
 	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&res); err != nil || res != "ok" {
 		return false
+	}
+	return true
+}
+
+// catalogHasData 报告 DB 文件是否存在且已有数据行（LIMIT 1，O(1)）。
+// 先 Stat 挡住不存在的路径：sqlite 打开时会顺手创建空文件。
+func catalogHasData(p string) bool {
+	if _, err := os.Stat(p); err != nil {
+		return false
+	}
+	db, err := sql.Open("sqlite", p)
+	if err != nil {
+		return false
+	}
+	defer db.Close()
+	var one int
+	if err := db.QueryRow(`SELECT 1 FROM files LIMIT 1`).Scan(&one); err != nil {
+		return false // 无表（损坏/未初始化）或无行
 	}
 	return true
 }

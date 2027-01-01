@@ -355,6 +355,54 @@ func TestPullSkipsUnchangedCloud(t *testing.T) {
 	}
 }
 
+// 云端副本被误删/移动：本地库有数据行时 Pull 应标 dirty（pushLoop
+// 随后重推恢复云端）——否则上次成功推送后 dirty 已清，云端副本永远
+// 缺失、其他设备永远拉不到（死锁）。本地空库（全新安装）不标。
+func TestPullSelfHealsMissingCloud(t *testing.T) {
+	drive := &fakeDrive{root: t.TempDir()} // 云端完全没有 .pho
+
+	// 本地有数据：清掉 dirty 标记，模拟"上次成功推送后已清"的状态
+	c, local := newTestCatalog(t)
+	if err := c.UpsertBatch(sampleFiles()); err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	os.Remove(local + dirtySuffix)
+	if err := Pull(drive, local); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(local + dirtySuffix); err != nil {
+		t.Fatal("cloud copy missing but local has rows: Pull should mark dirty")
+	}
+
+	// 自愈闭环：重开读到 dirty → Push → 云端副本恢复
+	c2, err := Open(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c2.Close()
+	if !c2.Dirty() {
+		t.Fatal("Open should pick up the dirty sidecar")
+	}
+	if err := c2.Push(drive); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := drive.IsExist(cloudPath(cloudDB)); !ok {
+		t.Fatal("cloud catalog.db not restored by self-heal push")
+	}
+
+	// 本地空库（全新安装、云端也没有）：不标 dirty，避免空库推上云端。
+	// 注意必须用全新的空 drive——上面的自愈推送已把 drive 云端恢复了。
+	c3, local3 := newTestCatalog(t)
+	c3.Close()
+	if err := Pull(&fakeDrive{root: t.TempDir()}, local3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(local3 + dirtySuffix); err == nil {
+		t.Fatal("empty local db should not trigger self-heal push")
+	}
+}
+
 func validDBBytes(data []byte) bool {
 	dir, err := os.MkdirTemp("", "catalogcheck")
 	if err != nil {
