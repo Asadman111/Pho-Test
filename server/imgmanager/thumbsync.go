@@ -73,7 +73,10 @@ func (im *ImgManager) ExportThumbZip(w io.Writer) (int, error) {
 // handler 依赖这一点保证"响应前客户端已发完"，消除客户端上传途中
 // 收到 Broken pipe 的整类故障。
 func (im *ImgManager) StageThumbZip(r io.Reader) (string, error) {
-	tmp, err := os.CreateTemp("", "pho-thumbs-import-*.zip")
+	// 临时文件放目录库目录而非系统 temp：Android 上 /tmp 指向
+	// /data/local/tmp（shell 专属），App 进程写入直接 permission
+	// denied；catDir 是应用自有目录，必然可写。
+	tmp, err := os.CreateTemp(im.catDir, "pho-thumbs-import-*.zip")
 	if err != nil {
 		_, _ = io.Copy(io.Discard, r)
 		return "", err
