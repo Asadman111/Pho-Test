@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -35,6 +36,10 @@ func (a *api) httpThumbsExport(w http.ResponseWriter, r *http.Request) {
 // POST /thumbs/import — 接收缩略图 zip，解包到本设备缩略图目录。
 func (a *api) httpThumbsImport(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.im.ThumbCacheDir(); !ok {
+		// 守卫拒绝时先排空请求体再响应：否则 Go 会丢弃未读 body
+		// 直接断连，客户端大文件上传途中收到 Broken pipe 而不是
+		// 这条有意义的 503。
+		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, maxThumbImportBytes))
 		w.WriteHeader(http.StatusServiceUnavailable)
 		writeJSON(w, map[string]any{"error": "thumb cache not available (drive not set?)"})
 		return

@@ -128,7 +128,13 @@ class RemoteStorage implements RemoteStorageClient {
       Uri.parse('$httpBaseUrl/thumbs/import'),
     );
     request.contentLength = await file.length();
-    file.openRead().listen(request.sink.add, onDone: request.sink.close);
+    // onError 必须透传：源文件读取失败（SAF 权限回收等）时若静默，
+    // send() 会挂死或表现为莫名其妙的连接错误。
+    file.openRead().listen(
+      request.sink.add,
+      onDone: request.sink.close,
+      onError: request.sink.addError,
+    );
     final response = await request.send();
     final body = await response.stream.bytesToString();
     if (response.statusCode != 200) {
