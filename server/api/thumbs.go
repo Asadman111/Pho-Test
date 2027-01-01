@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io"
 	"log"
 	"net/http"
 	"os"
@@ -34,18 +33,20 @@ func (a *api) httpThumbsExport(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /thumbs/import — 接收缩略图 zip，解包到本设备缩略图目录。
+// 顺序关键：先把请求体流式落盘消费完（StageThumbZip），之后无论哪
+// 一步失败，客户端都已发完、能收到干净的 JSON 错误。绝不能在不消费
+// body 的情况下 return——Go 会丢弃未读 body 直接断连，客户端大文件
+// 上传途中只会看到 Broken pipe（Android 端实测踩过）。
 func (a *api) httpThumbsImport(w http.ResponseWriter, r *http.Request) {
-	if _, ok := a.im.ThumbCacheDir(); !ok {
-		// 守卫拒绝时先排空请求体再响应：否则 Go 会丢弃未读 body
-		// 直接断连，客户端大文件上传途中收到 Broken pipe 而不是
-		// 这条有意义的 503。
-		_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, maxThumbImportBytes))
-		w.WriteHeader(http.StatusServiceUnavailable)
-		writeJSON(w, map[string]any{"error": "thumb cache not available (drive not set?)"})
+	r.Body = http.MaxBytesReader(w, r.Body, maxThumbImportBytes)
+	tmp, err := a.im.StageThumbZip(r.Body)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		writeJSON(w, map[string]any{"imported": 0, "error": err.Error()})
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxThumbImportBytes)
-	n, err := a.im.ImportThumbZip(r.Body)
+	defer os.Remove(tmp)
+	n, err := a.im.ExtractThumbZip(tmp)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		writeJSON(w, map[string]any{"imported": n, "error": err.Error()})

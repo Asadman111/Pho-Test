@@ -68,32 +68,49 @@ func (im *ImgManager) ExportThumbZip(w io.Writer) (int, error) {
 	return n, zw.Close()
 }
 
-// ImportThumbZip 把 zip（ExportThumbZip 产物或同构包）解包到本设备
-// 缩略图缓存目录，覆盖同名文件。entry 视为不可信输入：绝对路径、
-// ".." 穿越、符号链接一律跳过。先落临时文件再读中央目录（zip.Reader
-// 需要 Seeker），返回写入的文件数。
-func (im *ImgManager) ImportThumbZip(r io.Reader) (int, error) {
+// StageThumbZip 把请求体流式落到临时文件并返回路径，用完由调用方
+// 删除。失败时也尽量消费完 body（CreateTemp 失败则排空丢弃）——HTTP
+// handler 依赖这一点保证"响应前客户端已发完"，消除客户端上传途中
+// 收到 Broken pipe 的整类故障。
+func (im *ImgManager) StageThumbZip(r io.Reader) (string, error) {
+	tmp, err := os.CreateTemp("", "pho-thumbs-import-*.zip")
+	if err != nil {
+		_, _ = io.Copy(io.Discard, r)
+		return "", err
+	}
+	if _, err := io.Copy(tmp, r); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	if _, err := tmp.Stat(); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	tmp.Close()
+	return tmp.Name(), nil
+}
+
+// ExtractThumbZip 把已落盘的 zip 解包到本设备缩略图缓存目录，覆盖
+// 同名文件。entry 视为不可信输入：绝对路径、".." 穿越、符号链接一律
+// 跳过，前导斜杠按 readLocalThumb 口径剥离。返回写入的文件数。
+func (im *ImgManager) ExtractThumbZip(tmpPath string) (int, error) {
 	dir, ok := im.ThumbCacheDir()
 	if !ok {
 		return 0, fmt.Errorf("thumb cache dir not set (drive id?)")
 	}
-	tmp, err := os.CreateTemp("", "pho-thumbs-import-*.zip")
+	tmp, err := os.Open(tmpPath)
 	if err != nil {
 		return 0, err
 	}
-	defer os.Remove(tmp.Name())
-	if _, err := io.Copy(tmp, r); err != nil {
-		tmp.Close()
-		return 0, err
-	}
+	defer tmp.Close()
 	fi, err := tmp.Stat()
 	if err != nil {
-		tmp.Close()
 		return 0, err
 	}
 	zr, err := zip.NewReader(tmp, fi.Size())
 	if err != nil {
-		tmp.Close()
 		return 0, fmt.Errorf("invalid zip: %w", err)
 	}
 	sep := string(filepath.Separator)
@@ -132,6 +149,15 @@ func (im *ImgManager) ImportThumbZip(r io.Reader) (int, error) {
 		}
 		n++
 	}
-	tmp.Close()
 	return n, nil
+}
+
+// ImportThumbZip 是 Stage+Extract 的便捷组合（测试与一次性调用用）。
+func (im *ImgManager) ImportThumbZip(r io.Reader) (int, error) {
+	tmp, err := im.StageThumbZip(r)
+	if err != nil {
+		return 0, err
+	}
+	defer os.Remove(tmp)
+	return im.ExtractThumbZip(tmp)
 }
